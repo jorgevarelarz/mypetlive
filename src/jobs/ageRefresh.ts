@@ -25,7 +25,7 @@ export async function refreshAges(now: Date = new Date()): Promise<number> {
   return ops.length;
 }
 
-export function startAgeRefreshJob(intervalMs = 6 * 60 * 60 * 1000) {
+export function startAgeRefreshJob(intervalMs = 24 * 60 * 60 * 1000) {
   const run = () =>
     refreshAges()
       .then(n => { if (n) logger.info({ n }, '[edad] edades puestas al día'); })
