@@ -277,6 +277,9 @@ const animalSchema = new Schema(
     age: { type: String, required: true },
     // Mascotas de usuarios: con ella `age` se recalcula (utils/age).
     birthDate: { type: Date },
+    // true si la fecha se calculó de la edad que escribieron al darla de alta
+    // (aproximada); se quita sola cuando la familia pone la fecha de verdad.
+    birthDateEstimated: { type: Boolean },
     ageGroup: { type: String, enum: ['puppy', 'young', 'adult', 'senior'] },
     city: { type: String, trim: true, index: true },
     size: { type: String, enum: ['small', 'medium', 'large', null] },

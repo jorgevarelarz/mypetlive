@@ -1183,6 +1183,7 @@ export async function updateMine(req: Request, res: Response) {
     const birthDate = parseBirthDate((req.body as any).birthDate);
     if (!birthDate) return res.status(400).json({ error: 'invalid_birth_date' });
     animal.birthDate = birthDate;
+    animal.birthDateEstimated = undefined;
     animal.age = ageFromBirthDate(birthDate);
   }
   await animal.save();

@@ -7,6 +7,7 @@ import path from 'path';
 
 import { purgeOldTenantProDocs } from './jobs/tenantProRetention';
 import { startReminderJobs } from './jobs/reminders';
+import { startAgeRefreshJob } from './jobs/ageRefresh';
 import logger from './utils/logger';
 import { isProduction } from './utils/env';
 
@@ -335,6 +336,7 @@ if (mongoUrl) {
           .finally(() => { server = app.listen(PORT, () => logger.info(`Servidor en http://localhost:${PORT}`)); });
         setInterval(() => purgeOldTenantProDocs().catch(() => {}), 6 * 60 * 60 * 1000);
         startReminderJobs();
+        startAgeRefreshJob();
       }
     })
     .catch(err => logger.error({ err }, 'Error al conectar a MongoDB'));
