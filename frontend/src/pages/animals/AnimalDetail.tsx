@@ -58,7 +58,10 @@ export default function AnimalDetail() {
 
   // Si el usuario ya solicitó a este compañero, el CTA cambia a "ver mi solicitud"
   // (el backend deduplica, pero sin esto el botón parecía no haber hecho nada).
-  const myAdoptionsQ = useQuery({ queryKey: ['my-adoptions'], queryFn: listMyAdoptions, enabled: !!user });
+  // Solo adoptantes (y admin) piden adopciones: /adoptions/mine da 403 a protectoras,
+  // tiendas y vets, y el botón no tiene sentido para ellos (sobre todo en su propia ficha).
+  const canRequestAdoption = !user || ['tenant', 'adoptante', 'admin'].includes(String(user.role));
+  const myAdoptionsQ = useQuery({ queryKey: ['my-adoptions'], queryFn: listMyAdoptions, enabled: !!user && canRequestAdoption });
   const existingRequest = useMemo(() => {
     const items = myAdoptionsQ.data?.items || [];
     return items.find((it: any) => {
@@ -232,6 +235,8 @@ export default function AnimalDetail() {
     ? isCession ? `${a.shelter?.name || 'Particular'} · lo cede un particular` : a.shelter?.name || a.shelter?.email
     : 'Protectora verificada';
   const askLabel = isCession ? 'Solicitar traspaso' : 'Solicitar adopción';
+  // La protectora dueña ve un acceso a su panel en lugar de «Solicitar adopción».
+  const isOwnerView = canManageAnimal && user?.role !== 'admin';
   const gallery: Array<string | null> = images.slice(0, 4);
   const meta = [speciesLabel(a.species), sexLabel(a.sex), sizeLabel(a.size), a.age].filter(Boolean);
 
@@ -370,13 +375,21 @@ export default function AnimalDetail() {
                   ¿Encaja contigo?
                 </div>
                 <p style={{ color: 'rgba(255,255,255,.86)', lineHeight: 1.5, margin: '0 0 20px' }}>
-                  {existingRequest
+                  {isOwnerView
+                    ? 'Es una ficha de tu protectora. Las solicitudes te llegan a tu panel.'
+                    : !canRequestAdoption
+                    ? 'Las adopciones se solicitan desde una cuenta de adoptante.'
+                    : existingRequest
                     ? `Ya has solicitado su adopción (${ADOPTION_STATUS_LABEL[existingRequest.status as AdoptionStatus] || existingRequest.status}).`
                     : isCession
                       ? 'Lo cede un particular, gratis y con contrato. Pídelo y elegirá familia entre quienes lo pidan.'
                       : 'Solicita la adopción y la protectora revisará tu candidatura.'}
                 </p>
-                {existingRequest ? (
+                {isOwnerView ? (
+                  <Link to="/landlord/animals" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
+                    <ClipboardCheck size={18} /> Gestionar en mi panel
+                  </Link>
+                ) : !canRequestAdoption ? null : existingRequest ? (
                   <Link to={`/adoptions/${existingRequest._id}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
                     <ClipboardCheck size={18} /> Ver mi solicitud
                   </Link>
@@ -407,7 +420,13 @@ export default function AnimalDetail() {
       </main>
 
       <div className="detail-mobile-cta">
-        {existingRequest ? (
+        {isOwnerView ? (
+          <Link to="/landlord/animals" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
+            <ClipboardCheck size={18} /> Gestionar en mi panel
+          </Link>
+        ) : !canRequestAdoption ? (
+          <div style={{ flex: 1 }} />
+        ) : existingRequest ? (
           <Link to={`/adoptions/${existingRequest._id}`} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
             <ClipboardCheck size={18} /> Ver mi solicitud
           </Link>

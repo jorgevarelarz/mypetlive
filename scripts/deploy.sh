@@ -55,7 +55,9 @@ deploy_web() {
     exit 1
   fi
   echo "==> Frontend: rsync build/ → $HOST:$DOCROOT/"
-  rsync -az --delete "$ROOT/frontend/build/" "$HOST:$DOCROOT/"
+  # El APK de Android (android/MyPetLive.apk) vive solo en el servidor: sin el
+  # --exclude, el --delete lo borraba (pasó el 26 nov 2026; se restauró de la copia).
+  rsync -az --delete --exclude '/android/' "$ROOT/frontend/build/" "$HOST:$DOCROOT/"
   ssh "$HOST" "chown -R mypetlive:psaserv $DOCROOT"
 }
 
