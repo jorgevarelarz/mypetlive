@@ -7,6 +7,8 @@ import { MPL, MPL_FONT_BODY, MPL_FONT_DISPLAY, PawMark } from '../styles/mypetli
 import { isNativeApp } from '../utils/native';
 import { Header as AppHeader } from '../layout/AppShell';
 
+const APP_STORE_URL = 'https://apps.apple.com/es/app/mypetlive/id6825055298';
+
 export default function PublicHeader() {
   const { openAuth } = useAuthModal();
   const { user, logout } = useAuth();
@@ -90,9 +92,8 @@ export default function PublicHeader() {
           className="public-header-nav"
           style={{ display: 'flex', gap: 28, fontSize: 14.5, fontWeight: 600, color: MPL.muted, alignItems: 'center' }}
         >
+          <Link className="public-header-link" to="/#mascota">Tu mascota</Link>
           <Link className="public-header-link" to="/animals">Adoptar</Link>
-          <Link className="public-header-link" to="/#como">Cómo funciona</Link>
-          <Link className="public-header-link" to="/#impacto">Impacto</Link>
           <button
             className="public-header-link"
             // Prometía "Crea tu cuenta de protectora" y abría un registro que
@@ -126,21 +127,23 @@ export default function PublicHeader() {
               >
                 Entrar
               </button>
-              <Link
+              {/* Portada nueva (27 nov 2026): la llamada de la cabecera es la app. */}
+              <a
                 className="public-header-cta"
-                to="/animals"
+                href={APP_STORE_URL}
+                target="_blank"
+                rel="noopener"
                 style={{
-                  background: MPL.coral,
+                  background: '#1C1C1C',
                   color: '#fff',
                   fontSize: 14.5,
                   fontWeight: 700,
-                  padding: '11px 22px',
-                  borderRadius: 14,
-                  boxShadow: '0 6px 16px -8px rgba(232,101,74,.7)',
+                  padding: '11px 20px',
+                  borderRadius: 12,
                 }}
               >
-                Adoptar
-              </Link>
+                Descargar la app
+              </a>
             </>
           )}
           {!native && <button type="button" className="public-header-menu-button" aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="public-mobile-menu" onClick={() => setMenuOpen(open => !open)} style={{ width: 40, height: 40, padding: 0, flexShrink: 0, alignItems: 'center', justifyContent: 'center', border: `1px solid ${MPL.border}`, borderRadius: 12, background: '#fff', color: MPL.ink }}>
@@ -149,9 +152,9 @@ export default function PublicHeader() {
         </div>
       </div>
       {menuOpen && <nav id="public-mobile-menu" className="public-header-mobile-menu" aria-label="Menú principal">
+        <Link to="/#mascota">Tu mascota</Link>
         <Link to="/animals">Adoptar</Link>
-        <Link to="/#como">Cómo funciona</Link>
-        <Link to="/#impacto">Impacto</Link>
+        <a href={APP_STORE_URL} target="_blank" rel="noopener">Descargar la app</a>
         <a href="mailto:soporte@mypetlive.es?subject=Alta%20profesional">Alta profesional</a>
         <Link to="/legal/privacy">Privacidad</Link>
       </nav>}
