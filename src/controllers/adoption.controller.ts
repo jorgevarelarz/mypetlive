@@ -315,6 +315,26 @@ async function closeSiblingApplications(approved: any, animal: any, actorId: str
 }
 
 /**
+ * Devuelve al escaparate un animal `reservado` al rechazarse o cancelarse una
+ * solicitud, salvo que otra solicitud del mismo animal siga avanzada
+ * (`cita_propuesta` o `preaprobada`). Se llama después de guardar la solicitud
+ * con su estado nuevo. Devuelve `true` si lo ha liberado.
+ */
+export async function releaseReservationIfFree(animal: any, adoptionId: any): Promise<boolean> {
+  if (animal.status !== 'reservado') return false;
+  const stillAdvanced = await Adoption.countDocuments({
+    animalId: String(animal._id),
+    _id: { $ne: adoptionId },
+    status: { $in: ['cita_propuesta', 'preaprobada'] },
+  });
+  if (stillAdvanced > 0) return false;
+  animal.status = 'publicado';
+  await animal.save();
+  await logAnimalEvent({ animalId: String(animal._id), code: animal.code, type: 'returned', shelterId: animal.shelter ? String(animal.shelter) : undefined });
+  return true;
+}
+
+/**
  * Cambia el estado de una solicitud con todos sus efectos: el animal (reservado,
  * adoptado o liberado), el linaje, las candidaturas hermanas, los avisos y la
  * tarjeta en el chat. La legalidad de la transición la comprueba quien llama.
@@ -366,11 +386,9 @@ export async function applyStatusChange(
     animal.status = 'reservado';
     await animal.save();
     await logAnimalEvent({ animalId: String(animal._id), code: animal.code, type: 'reserved', shelterId: animal.shelter ? String(animal.shelter) : undefined });
-  } else if ((status === 'rechazada' || status === 'cancelada') && animal.status === 'reservado') {
-    // Se libera de nuevo si el proceso se detiene.
-    animal.status = 'publicado';
-    await animal.save();
-    await logAnimalEvent({ animalId: String(animal._id), code: animal.code, type: 'returned', shelterId: animal.shelter ? String(animal.shelter) : undefined });
+  } else if (status === 'rechazada' || status === 'cancelada') {
+    // Se libera de nuevo si el proceso se detiene y nadie más lo tiene comprometido.
+    await releaseReservationIfFree(animal, app._id);
   }
 
   // Al adjudicar el animal, el resto de candidaturas dejan de tener sentido:
@@ -860,12 +878,8 @@ export async function cancelByAdopter(req: Request, res: Response) {
   await app.save();
 
   const animal = await Animal.findById(app.animalId);
-  if (animal && animal.status === 'reservado') {
-    // Se libera de nuevo al retirarse el proceso.
-    animal.status = 'publicado';
-    await animal.save();
-    await logAnimalEvent({ animalId: String(animal._id), code: animal.code, type: 'returned', shelterId: animal.shelter ? String(animal.shelter) : undefined });
-  }
+  // Se libera de nuevo al retirarse el proceso, si nadie más lo tiene comprometido.
+  if (animal) await releaseReservationIfFree(animal, app._id);
 
   await postSystemMessage({
     kind: 'adoption', refId: String(app._id), code: 'adoption.status', actorId: String(userId),
