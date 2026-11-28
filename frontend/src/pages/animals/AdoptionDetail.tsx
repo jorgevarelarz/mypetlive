@@ -10,6 +10,7 @@ import ProposeVisitDialog from '../../components/chat/ProposeVisitDialog';
 import { whenLong } from '../../components/chat/chatFormat';
 import { speciesLabel } from '../../styles/mypetlive';
 import { nextAdoptionStatuses, isTerminalAdoptionStatus, ADOPTION_ACTION_LABEL } from '../../utils/adoptionTransitions';
+import { askAdoptionDecision } from '../../utils/adoptionDecision';
 
 const STATUS_TONE: Record<string, { bg: string; border: string; text: string }> = {
   recibida: { bg: '#F6F3EC', border: '#D7D0C2', text: '#3F4A3C' },
@@ -104,6 +105,8 @@ export default function AdoptionDetail() {
   const [undoReason, setUndoReason] = React.useState('');
   const [undoBusy, setUndoBusy] = React.useState(false);
   const [visitOpen, setVisitOpen] = React.useState(false);
+  // Estado que se está guardando: desactiva todos los botones de «Gestionar estado».
+  const [deciding, setDeciding] = React.useState<AdoptionShelterStatus | null>(null);
 
   if (isLoading) return <div className="p-4">Cargando solicitud...</div>;
 
@@ -143,13 +146,21 @@ export default function AdoptionDetail() {
   const image = Array.isArray(animal.images) ? animal.images[0] : undefined;
   const lastShelterNote = findLastShelterNote(adoption.history);
 
+  // Pide lo mismo que el panel de solicitudes: confirmación al aprobar, motivo
+  // opcional al rechazar y nota obligatoria al pedir información.
   const decide = async (newStatus: AdoptionShelterStatus) => {
+    if (deciding) return;
+    const decision = askAdoptionDecision(newStatus, animal.name);
+    if (!decision) return;
+    setDeciding(newStatus);
     try {
-      await setAdoptionStatus(String(id), newStatus);
+      await setAdoptionStatus(String(id), newStatus, decision.note);
       toast.success('Estado actualizado');
-      refetch();
+      await refetch();
     } catch (e: any) {
       toast.error(adoptionStatusErrorMessage(e));
+    } finally {
+      setDeciding(null);
     }
   };
 
@@ -408,9 +419,10 @@ export default function AdoptionDetail() {
                   type="button"
                   className="border px-3 py-2 text-sm font-medium disabled:opacity-50"
                   style={{ borderColor: '#D7D0C2', borderRadius: 8 }}
+                  disabled={deciding !== null}
                   onClick={() => decide(newStatus)}
                 >
-                  {ADOPTION_ACTION_LABEL[newStatus]}
+                  {deciding === newStatus ? 'Guardando…' : ADOPTION_ACTION_LABEL[newStatus]}
                 </button>
               ))}
             </div>
