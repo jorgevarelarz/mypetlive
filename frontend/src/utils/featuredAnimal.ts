@@ -72,14 +72,14 @@ export async function fetchFeaturedAnimal(assignedId?: string | null): Promise<A
         // Estados reales de AdoptionStatus: solo 'aprobada' significa que el animal
         // ya es del adoptante (antes se comparaba con 'accepted'/'active', vocabulario
         // del legado de alquiler que nunca casaba → la mascota adoptada no salía).
-        return status === 'aprobada' && (item?.animal?._id || item?.animalId);
+        return status === 'aprobada' && item?.animal?._id;
       });
       if (adopted) {
         if (adopted.animal?.images?.length) {
           return adopted.animal;
         }
         if (adopted.animal) fallback = fallback || adopted.animal;
-        enqueue(adopted.animal?._id || adopted.animalId);
+        enqueue(adopted.animal?._id);
       }
     } catch (error) {
       console.warn('[pet] No se pudieron obtener adopciones del usuario', error);

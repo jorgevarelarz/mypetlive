@@ -64,8 +64,8 @@ export default function AnimalDetail() {
   const myAdoptionsQ = useQuery({ queryKey: ['my-adoptions'], queryFn: listMyAdoptions, enabled: !!user && canRequestAdoption });
   const existingRequest = useMemo(() => {
     const items = myAdoptionsQ.data?.items || [];
-    return items.find((it: any) => {
-      const animalRef = String(it.animal?._id || it.animal?.id || it.animalId || '');
+    return items.find(it => {
+      const animalRef = String(it.animal?._id || '');
       return animalRef === String(id) && !['rechazada', 'cancelada'].includes(it.status);
     });
   }, [myAdoptionsQ.data?.items, id]);
@@ -390,7 +390,7 @@ export default function AnimalDetail() {
                     <ClipboardCheck size={18} /> Gestionar en mi panel
                   </Link>
                 ) : !canRequestAdoption ? null : existingRequest ? (
-                  <Link to={`/adoptions/${existingRequest._id}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
+                  <Link to={`/adoptions/${existingRequest.id}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
                     <ClipboardCheck size={18} /> Ver mi solicitud
                   </Link>
                 ) : (
@@ -427,7 +427,7 @@ export default function AnimalDetail() {
         ) : !canRequestAdoption ? (
           <div style={{ flex: 1 }} />
         ) : existingRequest ? (
-          <Link to={`/adoptions/${existingRequest._id}`} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
+          <Link to={`/adoptions/${existingRequest.id}`} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
             <ClipboardCheck size={18} /> Ver mi solicitud
           </Link>
         ) : (

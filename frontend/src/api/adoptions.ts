@@ -31,9 +31,30 @@ export async function createAdoption(animalId: string, message?: string, answers
   return data as { ok: boolean; id: string; status: string };
 }
 
+// Forma real de cada elemento de GET /api/adoptions/mine (`listMine`): la
+// solicitud va en `id`, no en `_id`, y el animal solo con los campos que selecciona.
+export type MyAdoptionAnimal = {
+  _id: string;
+  name?: string;
+  species?: string;
+  breed?: string;
+  images?: string[];
+  status?: string;
+  shelter?: string;
+  code?: string;
+};
+
+export type MyAdoptionItem = {
+  id: string;
+  status: AdoptionStatus;
+  createdAt: string;
+  animal: MyAdoptionAnimal | null;
+  answers: Array<{ question: string; answer: string }>;
+};
+
 export async function listMyAdoptions() {
   const { data } = await client.get('/api/adoptions/mine');
-  return data as { items: any[]; page: number; limit: number; total: number };
+  return data as { items: MyAdoptionItem[]; page: number; limit: number; total: number };
 }
 
 export async function listAdoptionsForMyAnimals(params: { status?: string; page?: number; limit?: number } = {}) {
