@@ -26,19 +26,10 @@ jest.mock('../../../api/client', () => ({
   api: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
 
-jest.mock('../../../api/animals', () => ({
-  getAnimal: jest.fn().mockResolvedValue({
-    _id: 'an1',
-    name: 'Luna',
-    status: 'publicado',
-    shelter: { _id: 'sh1', name: 'Protectora' },
-    images: [],
-  }),
-}));
+// CRA activa resetMocks: las implementaciones se fijan en beforeEach.
+jest.mock('../../../api/animals', () => ({ getAnimal: jest.fn() }));
 
-jest.mock('../../../api/questionnaire', () => ({
-  getQuestionnaireByProtectora: jest.fn().mockResolvedValue({ questions: [] }),
-}));
+jest.mock('../../../api/questionnaire', () => ({ getQuestionnaireByProtectora: jest.fn() }));
 
 jest.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({ user: { _id: 'u1', role: 'adoptante' } }),
@@ -54,9 +45,11 @@ jest.mock('../../../hooks/useAnimalFavorites', () => ({
 
 jest.mock('../../../utils/usePageMeta', () => ({ usePageMeta: jest.fn() }));
 jest.mock('../../../components/PublicHeader', () => () => null);
-jest.mock('../../../utils/native', () => ({ shareLink: jest.fn().mockResolvedValue(true) }));
+jest.mock('../../../utils/native', () => ({ shareLink: () => Promise.resolve(true) }));
 
 const client = jest.requireMock('../../../api/client');
+const animalsApi = jest.requireMock('../../../api/animals');
+const questionnaireApi = jest.requireMock('../../../api/questionnaire');
 
 function mineWith(item: { id: string; status: string; animalId: string }) {
   client.api.get.mockImplementation((url: string) => {
@@ -84,15 +77,29 @@ function mineWith(item: { id: string; status: string; animalId: string }) {
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const utils = render(
     <QueryClientProvider client={qc}>
       <AnimalDetail />
     </QueryClientProvider>,
   );
+  return { ...utils, qc };
+}
+
+// «Solicitar adopción» ya se ve mientras /mine carga: hay que esperar a que acabe.
+async function waitForMine(qc: QueryClient) {
+  await waitFor(() => expect(qc.getQueryState(['my-adoptions'])?.status).toBe('success'));
 }
 
 beforeEach(() => {
   client.api.get.mockReset();
+  animalsApi.getAnimal.mockResolvedValue({
+    _id: 'an1',
+    name: 'Luna',
+    status: 'publicado',
+    shelter: { _id: 'sh1', name: 'Protectora' },
+    images: [],
+  });
+  questionnaireApi.getQuestionnaireByProtectora.mockResolvedValue({ questions: [] });
 });
 
 describe('Ficha del animal: «Ver mi solicitud»', () => {
@@ -109,20 +116,20 @@ describe('Ficha del animal: «Ver mi solicitud»', () => {
 
   it('una solicitud rechazada no muestra «Ver mi solicitud»', async () => {
     mineWith({ id: 'ad1', status: 'rechazada', animalId: 'an1' });
-    renderPage();
+    const { qc } = renderPage();
 
     await screen.findAllByText('Luna');
-    await waitFor(() => expect(client.api.get).toHaveBeenCalledWith('/api/adoptions/mine'));
+    await waitForMine(qc);
     await waitFor(() => expect(screen.getAllByText('Solicitar adopción').length).toBeGreaterThan(0));
     expect(screen.queryByText('Ver mi solicitud')).not.toBeInTheDocument();
   });
 
   it('una solicitud de otro animal no muestra «Ver mi solicitud»', async () => {
     mineWith({ id: 'ad1', status: 'en_revision', animalId: 'otro' });
-    renderPage();
+    const { qc } = renderPage();
 
     await screen.findAllByText('Luna');
-    await waitFor(() => expect(client.api.get).toHaveBeenCalledWith('/api/adoptions/mine'));
+    await waitForMine(qc);
     await waitFor(() => expect(screen.getAllByText('Solicitar adopción').length).toBeGreaterThan(0));
     expect(screen.queryByText('Ver mi solicitud')).not.toBeInTheDocument();
   });
