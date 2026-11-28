@@ -73,6 +73,11 @@ export default function AnimalDetail() {
   // Una solicitud rechazada o cancelada no se reabre: la ficha la enlaza en vez de
   // ofrecer otra (el servidor responde 409 `adoption_closed`).
   const closedRequest = Boolean(existingRequest && ['rechazada', 'cancelada'].includes(existingRequest.status));
+  // GET /api/adoptions/mine devuelve `id`, no `_id` (como usa MyAdoptions.tsx).
+  const existingRequestId = existingRequest ? String(existingRequest.id || existingRequest._id) : '';
+  const closedRequestText = closedRequest
+    ? existingRequest.status === 'rechazada' ? 'Tu solicitud fue rechazada.' : 'Tu solicitud fue cancelada.'
+    : '';
 
   usePageMeta({
     title: data?.name ? `${data.name} en adopción · MyPetLive` : undefined,
@@ -391,7 +396,7 @@ export default function AnimalDetail() {
                     : !canRequestAdoption
                     ? 'Las adopciones se solicitan desde una cuenta de adoptante.'
                     : closedRequest
-                    ? existingRequest.status === 'rechazada' ? 'Tu solicitud fue rechazada.' : 'Tu solicitud fue cancelada.'
+                    ? closedRequestText
                     : existingRequest
                     ? `Ya has solicitado su adopción (${ADOPTION_STATUS_LABEL[existingRequest.status as AdoptionStatus] || existingRequest.status}).`
                     : isCession
@@ -403,7 +408,7 @@ export default function AnimalDetail() {
                     <ClipboardCheck size={18} /> Gestionar en mi panel
                   </Link>
                 ) : !canRequestAdoption ? null : existingRequest ? (
-                  <Link to={`/adoptions/${existingRequest._id}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
+                  <Link to={`/adoptions/${existingRequestId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', boxSizing: 'border-box', background: '#fff', color: MPL.tealDark, border: 0, borderRadius: 14, padding: '14px 18px', fontWeight: 800, textDecoration: 'none' }}>
                     <ClipboardCheck size={18} /> Ver mi solicitud
                   </Link>
                 ) : (
@@ -440,9 +445,16 @@ export default function AnimalDetail() {
         ) : !canRequestAdoption ? (
           <div style={{ flex: 1 }} />
         ) : existingRequest ? (
-          <Link to={`/adoptions/${existingRequest._id}`} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
-            <ClipboardCheck size={18} /> Ver mi solicitud
-          </Link>
+          // A 920px o menos la tarjeta lateral se oculta: el estado cerrado se dice aquí,
+          // encima del enlace, para que en el móvil también se lea.
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {closedRequest && (
+              <span style={{ fontSize: 13, fontWeight: 700, color: MPL.muted, lineHeight: 1.3 }}>{closedRequestText}</span>
+            )}
+            <Link to={`/adoptions/${existingRequestId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: MPL.teal, color: '#fff', borderRadius: 14, padding: '15px 16px', fontWeight: 800, textDecoration: 'none' }}>
+              <ClipboardCheck size={18} /> Ver mi solicitud
+            </Link>
+          </div>
         ) : (
           <button type="button" onClick={handleAdoptClick} disabled={!canAdopt || adoptionMutation.isPending} style={{ flex: 1, background: canAdopt ? MPL.coral : MPL.faint, color: '#fff', border: 0, borderRadius: 14, padding: '15px 16px', font: 'inherit', fontWeight: 800, cursor: canAdopt ? 'pointer' : 'not-allowed', boxShadow: canAdopt ? '0 8px 18px -8px rgba(232,101,74,.7)' : 'none' }}>
             {adoptionMutation.isPending ? 'Enviando...' : askLabel}

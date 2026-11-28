@@ -115,4 +115,16 @@ describe('Solicitar de nuevo sobre una solicitud cerrada', () => {
     expect(after?.answers).toEqual([{ question: '¿Tienes jardín?', answer: 'No' }]);
     expect(after?.history).toHaveLength(2);
   });
+
+  it('con cuestionario y sin respuestas, sobre una rechazada da 409 adoption_closed (no answers_required)', async () => {
+    const { animalId, adoption } = await setup('rechazada');
+    await Questionnaire.create({ protectoraId: shelterId, questions: ['¿Tienes jardín?'] } as any);
+
+    const res = await request(app)
+      .post('/api/adoptions')
+      .set(adopterHeaders)
+      .send({ animalId })
+      .expect(409);
+    expect(res.body).toEqual({ error: 'adoption_closed', id: String(adoption._id), status: 'rechazada' });
+  });
 });

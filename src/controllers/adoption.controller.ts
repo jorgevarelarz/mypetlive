@@ -52,6 +52,16 @@ export async function create(req: Request, res: Response) {
   }
   if (animal.status !== 'publicado') return res.status(400).json({ error: 'animal_not_available' });
 
+  // Una solicitud rechazada o cancelada no se reabre ni se duplica (índice único
+  // animal+adoptante): antes respondía 200 y el adoptante veía «Solicitud creada»
+  // sin que nada llegara a la protectora. Se comprueba antes del cuestionario para
+  // que una solicitud cerrada dé 409 aunque falten las respuestas. `aprobada` y las
+  // abiertas siguen dando 200 más abajo, como antes.
+  const exists = await Adoption.findOne({ animalId: String(animal._id), adopterId: String(userId) });
+  if (exists && CLOSED_ADOPTION_STATUSES.includes(exists.status)) {
+    return res.status(409).json({ error: 'adoption_closed', id: exists._id, status: exists.status });
+  }
+
   let requiredQuestions: string[] = [];
   if (animal.shelter) {
     const questionnaire = await Questionnaire.findOne({ protectoraId: animal.shelter }).lean();
@@ -81,16 +91,7 @@ export async function create(req: Request, res: Response) {
   }
 
   if (String(animal.shelter) === String(userId)) return res.status(400).json({ error: 'own_animal' });
-  const exists = await Adoption.findOne({ animalId: String(animal._id), adopterId: String(userId) });
-  if (exists) {
-    // Una solicitud rechazada o cancelada no se reabre ni se duplica (índice único
-    // animal+adoptante): antes respondía 200 y el adoptante veía «Solicitud creada»
-    // sin que nada llegara a la protectora. `aprobada` sigue dando 200 a propósito.
-    if (CLOSED_ADOPTION_STATUSES.includes(exists.status)) {
-      return res.status(409).json({ error: 'adoption_closed', id: exists._id, status: exists.status });
-    }
-    return res.json({ ok: true, id: exists._id, status: exists.status });
-  }
+  if (exists) return res.json({ ok: true, id: exists._id, status: exists.status });
 
   const created = await Adoption.create({
     animalId: String(animal._id),
