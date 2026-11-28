@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const DEFAULT_TITLE = 'MyPetLive — Adopción responsable';
+const DEFAULT_TITLE = 'MyPetLive · Encuentra a tu nuevo mejor amigo y cuídalo a diario';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   const selector = `meta[${attr}="${key}"]`;

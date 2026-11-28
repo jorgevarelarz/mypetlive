@@ -6,13 +6,15 @@ import { useAuth } from '../context/AuthContext';
 import { MPL, MPL_FONT_BODY, MPL_FONT_DISPLAY, PawMark } from '../styles/mypetlive';
 import { isNativeApp } from '../utils/native';
 import { Header as AppHeader } from '../layout/AppShell';
-
-const APP_STORE_URL = 'https://apps.apple.com/es/app/mypetlive/id6825055298';
+import { appDownload } from '../utils/appDownload';
 
 export default function PublicHeader() {
   const { openAuth } = useAuthModal();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  // En Android baja la APK; en el resto, la ficha de la App Store.
+  const dl = appDownload();
+  const dlProps = dl.android ? { href: dl.href, download: 'MyPetLive.apk' } : { href: dl.href, target: '_blank', rel: 'noopener' };
   // En la app el menú solo llevaba a secciones de la portada web (cómo
   // funciona, impacto) y la navegación ya está en la barra inferior.
   const native = isNativeApp();
@@ -130,9 +132,7 @@ export default function PublicHeader() {
               {/* Portada nueva (27 nov 2026): la llamada de la cabecera es la app. */}
               <a
                 className="public-header-cta"
-                href={APP_STORE_URL}
-                target="_blank"
-                rel="noopener"
+                {...dlProps}
                 style={{
                   background: '#1C1C1C',
                   color: '#fff',
@@ -154,7 +154,7 @@ export default function PublicHeader() {
       {menuOpen && <nav id="public-mobile-menu" className="public-header-mobile-menu" aria-label="Menú principal">
         <Link to="/#mascota">Tu mascota</Link>
         <Link to="/animals">Adoptar</Link>
-        <a href={APP_STORE_URL} target="_blank" rel="noopener">Descargar la app</a>
+        <a {...dlProps}>Descargar la app</a>
         <a href="mailto:soporte@mypetlive.es?subject=Alta%20profesional">Alta profesional</a>
         <Link to="/legal/privacy">Privacidad</Link>
       </nav>}

@@ -2,7 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { searchAnimals } from '../../api/animals';
-import { toAbsoluteUrl } from '../../utils/media';
+import { miniUrl } from '../../utils/media';
+import { APP_STORE_URL, ANDROID_APK_URL, isAndroid } from '../../utils/appDownload';
 import PublicHeader from '../../components/PublicHeader';
 import ErrorCard from '../../components/ui/ErrorCard';
 import { speciesLabel } from '../../styles/mypetlive';
@@ -15,8 +16,6 @@ import { speciesLabel } from '../../styles/mypetlive';
 const FONT_TITLE = "'Montserrat', sans-serif";
 const FONT_LOGO = "'Bricolage Grotesque', sans-serif";
 const FONT_BODY = "'Hanken Grotesk', sans-serif";
-
-const APP_STORE_URL = 'https://apps.apple.com/es/app/mypetlive/id6825055298';
 
 const C = {
   bg: '#F6F3EC', ink: '#26312A', title: '#1E2A23', teal: '#1F6F6F', coral: '#C0512F',
@@ -34,7 +33,19 @@ function joinNames(names: string[]) {
   return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
+// En Android no hay Google Play todavía: el botón baja la APK de la web.
 function AppStoreBadge({ height = 56 }: { height?: number }) {
+  if (isAndroid()) {
+    return (
+      <a href={ANDROID_APK_URL} download="MyPetLive.apk" className="lp-badge lp-apk" aria-label="Descargar la app para Android" style={{ height }}>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38l1.84 3.18A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+        <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1, textAlign: 'left' }}>
+          <small style={{ fontSize: 12, fontWeight: 500 }}>Descárgala para</small>
+          <strong style={{ fontSize: 21, fontWeight: 700 }}>Android</strong>
+        </span>
+      </a>
+    );
+  }
   return (
     <a href={APP_STORE_URL} target="_blank" rel="noopener" aria-label="Descárgala en la App Store" className="lp-badge" style={{ display: 'inline-flex' }}>
       <img src="/portada/app-store-es.svg" alt="Descárgala en la App Store" style={{ height, width: 'auto', display: 'block' }} />
@@ -54,17 +65,17 @@ const FEATURES = [
   {
     title: 'Avisos cuando toca',
     text: 'La vacuna que vence, cada toma de su medicación o si pasan 14 horas sin apuntar una comida. Te llega al móvil.',
-    img: '/portada/app-cuidados.jpg', alt: 'Vacunas y desparasitación en la app', kind: 'screen',
+    img: '/portada/app-cuidados.webp', alt: 'Vacunas y desparasitación en la app', kind: 'screen',
   },
   {
     title: 'Su pasaporte, siempre encima',
     text: 'Vacunas, desparasitaciones y visitas en una ficha. Enséñasela al veterinario o pásasela a quien la cuide estos días.',
-    img: '/portada/app-pasaporte.jpg', alt: 'Pasaporte de una mascota con su historial', kind: 'screen',
+    img: '/portada/app-pasaporte.webp', alt: 'Pasaporte de una mascota con su historial', kind: 'screen',
   },
   {
     title: 'Si se pierde, te encuentran',
     text: 'Pon su QR en el collar. Quien lo escanee ve cómo contactarte y a ti te llega un aviso con dónde la han visto.',
-    img: '/ilustraciones/chapa-maqueta.png', alt: 'Chapa con huella para el collar', kind: 'object',
+    img: '/portada/chapa.webp', alt: 'Chapa con huella para el collar', kind: 'object',
   },
 ];
 
@@ -91,6 +102,7 @@ export default function Landing() {
         .lp-actions{display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
         .lp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;font-weight:700;font-size:18px;border-radius:14px;box-sizing:border-box;transition:filter .3s ease, transform .3s cubic-bezier(.16,1,.3,1);}
         .lp-btn:hover{filter:brightness(1.06);transform:translateY(-1px);}
+        .lp .lp-apk{display:inline-flex;align-self:center;align-items:center;gap:10px;padding:0 20px;background:#000;color:#fff;border:1px solid #A6A6A6;border-radius:12px;box-sizing:border-box;}
         .lp-adopt-strip{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid ${C.border};border-radius:20px;padding:14px 14px 14px 16px;max-width:540px;box-shadow:0 14px 30px -22px rgba(30,42,35,.4);transition:transform .3s cubic-bezier(.16,1,.3,1), box-shadow .3s ease;}
         .lp-adopt-strip:hover{transform:translateY(-2px);box-shadow:0 18px 34px -20px rgba(30,42,35,.45);}
         .lp-dots{display:flex;flex-shrink:0;}
@@ -183,16 +195,19 @@ export default function Landing() {
           <div className="lp-hero-text">
             <h1>Encuentra a tu nuevo mejor amigo. <span style={{ color: C.teal }}>Y cuídalo a diario.</span></h1>
             <p className="lp-hero-lead">Adopta en protectoras o da de alta al que ya tienes. Apunta sus vacunas, medicación, comidas y paseos, y MyPetLive te avisa cuando toca algo.</p>
+            <div>
+            <p className="lp-have-pet" style={{ fontFamily: FONT_TITLE, fontWeight: 800, fontSize: 19, color: C.title, margin: '0 0 12px' }}>¿Ya tienes mejor amigo?</p>
             <div className="lp-actions">
               {/* La portada solo la ven anónimos (AppRoutes manda a /home al que
                   tiene sesión): el alta lleva directa a crear su mascota. */}
               <Link className="lp-btn" to="/register?redirect=/pet" style={{ background: C.coral, color: '#fff' }}>Crear su ficha gratis</Link>
               <AppStoreBadge height={56} />
             </div>
+            </div>
             <Link className="lp-adopt-strip" to="/animals">
               {thumbs.length > 0 && (
                 <span className="lp-dots" aria-hidden="true">
-                  {thumbs.map((p: any) => <img key={p._id || p.id} src={toAbsoluteUrl(p.images[0])} alt="" />)}
+                  {thumbs.map((p: any) => <img key={p._id || p.id} src={miniUrl(p.images[0], 160)} alt="" />)}
                 </span>
               )}
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
@@ -208,10 +223,10 @@ export default function Landing() {
           </div>
 
           <div className="lp-art">
-            <Phone className="lp-phone-back" src="/portada/app-cuidados.jpg" alt="Pantalla Cuidados de la app: próxima cita, vacunas y desparasitación" />
-            <Phone className="lp-phone-front" src="/portada/app-mascota.jpg" alt="Pantalla Mi mascota de la app" />
+            <Phone className="lp-phone-back" src="/portada/app-cuidados.webp" alt="Pantalla Cuidados de la app: próxima cita, vacunas y desparasitación" />
+            <Phone className="lp-phone-front" src="/portada/app-mascota.webp" alt="Pantalla Mi mascota de la app" />
             <div className="lp-seen" aria-hidden="true">
-              <img src="/ilustraciones/chapa-maqueta.png" alt="" />
+              <img src="/portada/chapa.webp" alt="" />
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <strong style={{ fontSize: 15 }}>Han visto a Toby</strong>
                 <span style={{ fontSize: 13, color: C.muted }}>Escanearon su QR en Oleiros</span>
@@ -244,7 +259,7 @@ export default function Landing() {
                   const tags = Array.isArray(p.personality) ? p.personality.slice(0, 2) : [];
                   return (
                     <Link key={p._id || p.id} className="lp-pet" to={`/animals/${p._id || p.id}`}>
-                      {img ? <img className="lp-pet-img" src={toAbsoluteUrl(img)} alt={p.name} /> : <div className="lp-pet-img" />}
+                      {img ? <img className="lp-pet-img" src={miniUrl(img, 640)} alt={p.name} loading="lazy" /> : <div className="lp-pet-img" />}
                       <span className="lp-pet-body" style={{ padding: '18px 20px 22px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <strong style={{ fontFamily: FONT_TITLE, fontWeight: 800, fontSize: 21 }}>{p.name}</strong>
                         <span style={{ fontSize: 15, color: C.muted }}>{meta}</span>

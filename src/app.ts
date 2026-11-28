@@ -83,6 +83,7 @@ import { mongoSanitize } from './middleware/mongoSanitize';
 import { textSanitize } from './middleware/textSanitize';
 import { loadEnv } from './config/env';
 import { metricsMiddleware, metricsHandler } from './metrics';
+import { miniUploads } from './routes/miniUploads';
 
 const env = loadEnv();
 
@@ -187,6 +188,7 @@ app.use(textSanitize);
 // así que 7 días de caché en navegador/proxy en vez de re-servirlas siempre.
 // CORP cross-origin: helmet pone same-origin a todo, y la app de iPhone
 // (origen capacitor://localhost) se quedaba sin ver ninguna foto subida.
+app.use('/uploads/w', miniUploads(path.join(__dirname, '../uploads')));
 app.use(
   '/uploads',
   express.static(path.join(__dirname, '../uploads'), {
