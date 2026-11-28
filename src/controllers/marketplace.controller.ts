@@ -508,21 +508,31 @@ export async function markShipped(req: Request, res: Response) {
   const user: any = (req as any).user;
   const { id } = req.params;
   if (!Types.ObjectId.isValid(id)) return res.status(404).json({ error: 'not_found' });
-  const order = await Order.findById(id).select('+guestToken');
-  if (!order) return res.status(404).json({ error: 'not_found' });
+  const current = await Order.findById(id);
+  if (!current) return res.status(404).json({ error: 'not_found' });
 
   const isAdmin = user.role === 'admin';
-  const isSeller = order.sellerId && String(order.sellerId) === String(user._id || user.id);
+  const isSeller = current.sellerId && String(current.sellerId) === String(user._id || user.id);
   if (!isAdmin && !isSeller) return res.status(403).json({ error: 'forbidden' });
-  if (order.status !== 'paid') return res.status(409).json({ error: 'not_payable_state', status: order.status });
+  if (current.status === 'refunded') return res.status(409).json({ error: 'order_refunded', status: current.status });
+  if (current.status === 'disputed') return res.status(409).json({ error: 'order_disputed', status: current.status });
+  if (current.status !== 'paid') return res.status(409).json({ error: 'not_payable_state', status: current.status });
 
-  order.status = 'shipped';
-  order.tracking = {
-    carrier: cleanText((req.body || {}).carrier, 60) || undefined,
-    code: cleanText((req.body || {}).code, 80) || undefined,
-    shippedAt: new Date(),
-  };
-  await order.save();
+  // Condicional sobre `paid`: si el webhook lo acaba de marcar como reembolsado
+  // o disputado, no se envía.
+  const order = await Order.findOneAndUpdate(
+    { _id: id, status: 'paid' },
+    {
+      status: 'shipped',
+      tracking: {
+        carrier: cleanText((req.body || {}).carrier, 60) || undefined,
+        code: cleanText((req.body || {}).code, 80) || undefined,
+        shippedAt: new Date(),
+      },
+    },
+    { new: true },
+  ).select('+guestToken');
+  if (!order) return res.status(409).json({ error: 'not_payable_state' });
 
   try {
     const tracking = order.tracking?.code

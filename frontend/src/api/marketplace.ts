@@ -69,7 +69,7 @@ export type OwnProduct = {
   active: boolean;
 };
 
-export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'disputed';
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: 'Pendiente de pago',
@@ -78,6 +78,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   delivered: 'Entregado',
   cancelled: 'Cancelado',
   refunded: 'Reembolsado',
+  disputed: 'En disputa',
 };
 
 export type ShippingAddress = {

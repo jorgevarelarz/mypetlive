@@ -10,7 +10,7 @@ import { Schema, model, Document, Types } from 'mongoose';
 // línea, el % de comisión y el `listedBy`. Un pedido tiene que poder explicarse
 // dentro de dos años aunque el producto ya no exista.
 
-export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'disputed';
 
 export interface IOrder extends Document {
   reference: string;
@@ -89,7 +89,7 @@ const schema = new Schema<IOrder>(
     platformMarginEur: { type: Number, default: 0, min: 0 },
     status: {
       type: String,
-      enum: ['pending_payment', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded'],
+      enum: ['pending_payment', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded', 'disputed'],
       default: 'pending_payment',
       index: true,
     },
@@ -110,6 +110,9 @@ const schema = new Schema<IOrder>(
   },
   { timestamps: true },
 );
+
+// El webhook de Stripe busca el pedido por payment_intent al reembolsar o disputar.
+schema.index({ paymentRef: 1 });
 
 export const Order = model<IOrder>('Order', schema);
 

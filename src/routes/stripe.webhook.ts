@@ -100,6 +100,30 @@ async function confirmMarketplaceSession(session: Stripe.Checkout.Session) {
  * el PatitaLog, el saldo ya está bien y reintentar descontaría dos veces, así
  * que solo se registra.
  */
+async function reverseMarketplaceOrder(
+  paymentIntentId: string,
+  newStatus: 'refunded' | 'disputed',
+  eventId: string,
+) {
+  const { Order } = await import('../models/order.model');
+  // Un reembolso total es cierto en cualquier estado posterior al cobro; la
+  // disputa solo bloquea lo que aún no se ha enviado. El update condicional
+  // hace idempotente el reintento y no lleva transacción.
+  const fromStatuses = newStatus === 'refunded' ? ['paid', 'disputed', 'shipped', 'delivered'] : ['paid'];
+  const before = await Order.findOneAndUpdate(
+    { paymentRef: paymentIntentId, status: { $in: fromStatuses } },
+    { status: newStatus },
+    { new: false },
+  );
+  if (!before) return; // no es un pedido, o ya estaba revertido o en otro estado
+  // Sin comprador, correo ni dirección.
+  logger.info(
+    { eventId, orderId: String(before._id), from: before.status, to: newStatus },
+    'Pedido del marketplace revertido por Stripe',
+  );
+  // Los errores no se capturan: suben al `try` del webhook (500 y reintento).
+}
+
 async function reverseDonation(
   paymentIntentId: string,
   newStatus: 'refunded' | 'disputed',
@@ -392,14 +416,20 @@ r.post('/stripe/webhook', express.raw({ type: 'application/json' }), async (req,
         // Solo reembolsos totales: el parcial no tiene aún regla de prorrateo.
         if (charge.refunded === true) {
           const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
-          if (pi) await reverseDonation(pi, 'refunded', 'Donación reembolsada', event.id);
+          if (pi) {
+            await reverseMarketplaceOrder(pi, 'refunded', event.id);
+            await reverseDonation(pi, 'refunded', 'Donación reembolsada', event.id);
+          }
         }
         break;
       }
       case 'charge.dispute.created': {
         const dispute = event.data.object as Stripe.Dispute;
         const pi = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
-        if (pi) await reverseDonation(pi, 'disputed', 'Donación disputada', event.id);
+        if (pi) {
+          await reverseMarketplaceOrder(pi, 'disputed', event.id);
+          await reverseDonation(pi, 'disputed', 'Donación disputada', event.id);
+        }
         break;
       }
     }
