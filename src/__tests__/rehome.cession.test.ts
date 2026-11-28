@@ -92,6 +92,16 @@ describe('Cesión entre particulares', () => {
     expect(detail.body.shelter.name).toBe('Carmen Ruiz');
   });
 
+  it('el detalle de la solicitud no da el microchip completo al solicitante', async () => {
+    const animalId = await published();
+    const adoptionId = (await request(app).post('/api/adoptions').set(H(taker)).send({ animalId }).expect(201)).body.id;
+    const { body } = await request(app).get(`/api/adoptions/${adoptionId}`).set(H(taker)).expect(200);
+    expect(JSON.stringify(body)).not.toContain('941000029384175');
+    expect(body.animal.cession.microchip).toBeUndefined();
+    expect(body.animal.cession.microchipLast4).toBe('4175');
+    expect(body.animal.createdByRole).toBe('particular');
+  });
+
   it('flujo completo: solicitud, elegir, contrato firmado por los dos y traspaso', async () => {
     const animalId = await published();
     // Nadie se pide su propio animal.

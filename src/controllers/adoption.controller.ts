@@ -21,6 +21,7 @@ import logger from '../utils/logger';
 import { sendPushToUser, type PushPayload } from '../utils/push';
 import { formatWhen, postSystemMessage } from '../utils/chat';
 import { isAdoptableRole } from '../utils/adoptable';
+import { canManageAnimal } from '../utils/animalAccess';
 
 // Aviso al móvil junto al correo. Sin esperar: la respuesta no depende de Apple.
 function pushTo(userId: unknown, payload: PushPayload) {
@@ -988,5 +989,34 @@ export async function getById(req: Request, res: Response) {
     });
   }
 
-  res.json({ ...app, animal, adopter, closedSiblings });
+  // Solo quien gestiona hoy el animal (y el admin) ve la ficha completa. Un
+  // candidato rechazado, o la protectora que ya lo dio, recibe lo justo para
+  // pintar la solicitud: nada de la nueva familia (dueño, miembros, salud,
+  // modo perdido) ni el microchip entero de una cesión.
+  const animalOut = animal && (isAdmin || canManageAnimal(user, animal)) ? animal : publicAdoptionAnimal(animal);
+
+  res.json({ ...app, animal: animalOut, adopter, closedSiblings });
+}
+
+// Lista blanca a propósito: un campo nuevo del modelo no sale aquí hasta que
+// alguien decida que es público.
+const PUBLIC_ADOPTION_ANIMAL_FIELDS = [
+  '_id', 'name', 'species', 'breed', 'age', 'ageGroup', 'sex', 'size', 'images',
+  'status', 'code', 'createdByRole', 'city', 'isPersonalPet',
+] as const;
+
+function publicAdoptionAnimal(animal: any) {
+  if (!animal) return animal;
+  const out: Record<string, unknown> = {};
+  for (const key of PUBLIC_ADOPTION_ANIMAL_FIELDS) {
+    if (animal[key] !== undefined) out[key] = animal[key];
+  }
+  if (animal.shelter) out.shelter = String(animal.shelter?._id ?? animal.shelter);
+  // `AdoptionDetail` mira si hay `cession` para reconocer una cesión ya aprobada
+  // (entonces `createdByRole` es 'tenant'). Del chip, solo las 4 últimas cifras.
+  if (animal.cession) {
+    const chip = String(animal.cession.microchip || '');
+    out.cession = chip ? { microchipLast4: chip.slice(-4) } : {};
+  }
+  return out;
 }
