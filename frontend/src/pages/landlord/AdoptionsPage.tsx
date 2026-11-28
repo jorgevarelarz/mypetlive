@@ -53,7 +53,11 @@ export default function AdoptionsPage() {
       }
       note = answer;
     } else if (status === 'rechazada') {
-      note = window.prompt('Motivo del rechazo (opcional):')?.trim() || undefined;
+      // Cancelar no es «rechazar sin motivo»: `rechazada` es terminal y avisa al
+      // adoptante, así que solo se rechaza si la protectora acepta el diálogo.
+      const answer = window.prompt('Motivo del rechazo (opcional):');
+      if (answer === null) return;
+      note = answer.trim() || undefined;
     }
     // `adoptionStatusSchema` valida `note` con `.max(1000)`: pasarse devuelve un 400 de
     // validación y la transición entera se cae con un "No se pudo actualizar" opaco.
