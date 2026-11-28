@@ -41,6 +41,7 @@ const ADOPTION_ERROR_TEXT: Record<string, string> = {
   animal_not_available: 'Este compañero ya no está disponible para adopción.',
   animal_not_found: 'No encontramos este compañero.',
   unauthorized: 'Inicia sesión para enviar la solicitud.',
+  adoption_closed: 'Ya tienes una solicitud cerrada para este compañero. Puedes verla en tu detalle.',
 };
 
 export default function AnimalDetail() {
@@ -66,9 +67,12 @@ export default function AnimalDetail() {
     const items = myAdoptionsQ.data?.items || [];
     return items.find((it: any) => {
       const animalRef = String(it.animal?._id || it.animal?.id || it.animalId || '');
-      return animalRef === String(id) && !['rechazada', 'cancelada'].includes(it.status);
+      return animalRef === String(id);
     });
   }, [myAdoptionsQ.data?.items, id]);
+  // Una solicitud rechazada o cancelada no se reabre: la ficha la enlaza en vez de
+  // ofrecer otra (el servidor responde 409 `adoption_closed`).
+  const closedRequest = Boolean(existingRequest && ['rechazada', 'cancelada'].includes(existingRequest.status));
 
   usePageMeta({
     title: data?.name ? `${data.name} en adopción · MyPetLive` : undefined,
@@ -150,6 +154,13 @@ export default function AnimalDetail() {
     },
     onError: (e: any) => {
       const code = e?.response?.data?.error;
+      if (code === 'adoption_closed') {
+        setQuestionnaireOpen(false);
+        qc.invalidateQueries({ queryKey: ['my-adoptions'] });
+        toast.error(ADOPTION_ERROR_TEXT.adoption_closed);
+        if (e.response.data.id) nav(`/adoptions/${e.response.data.id}`);
+        return;
+      }
       // El servidor exige responder a las preguntas VIGENTES, casadas por texto. Si la
       // protectora las cambia con la ficha ya abierta, el adoptante respondía a las
       // viejas y solo veía "answers_incomplete" (29 sep 2026). Recargamos las preguntas
@@ -379,6 +390,8 @@ export default function AnimalDetail() {
                     ? 'Es una ficha de tu protectora. Las solicitudes te llegan a tu panel.'
                     : !canRequestAdoption
                     ? 'Las adopciones se solicitan desde una cuenta de adoptante.'
+                    : closedRequest
+                    ? existingRequest.status === 'rechazada' ? 'Tu solicitud fue rechazada.' : 'Tu solicitud fue cancelada.'
                     : existingRequest
                     ? `Ya has solicitado su adopción (${ADOPTION_STATUS_LABEL[existingRequest.status as AdoptionStatus] || existingRequest.status}).`
                     : isCession
