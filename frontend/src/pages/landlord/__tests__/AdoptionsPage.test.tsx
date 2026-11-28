@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdoptionsPage from '../AdoptionsPage';
 import { setAdoptionStatus } from '../../../api/adoptions';
@@ -26,6 +26,7 @@ jest.mock('../../../api/adoptions', () => {
     adoptionStatusErrorMessage: actual.adoptionStatusErrorMessage,
     listAllAdoptionsForMyAnimals: jest.fn(),
     setAdoptionStatus: jest.fn(),
+    proposeAdoptionVisit: jest.fn(),
   };
 });
 
@@ -46,6 +47,8 @@ beforeEach(() => {
   });
   api.setAdoptionStatus.mockReset();
   api.setAdoptionStatus.mockResolvedValue({ ok: true });
+  api.proposeAdoptionVisit.mockReset();
+  api.proposeAdoptionVisit.mockResolvedValue({ ok: true });
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -79,5 +82,60 @@ describe('Rechazar una solicitud de adopción', () => {
     fireEvent.click(await screen.findByText('Rechazar'));
 
     await waitFor(() => expect(setAdoptionStatus).toHaveBeenCalledWith('a1', 'rechazada', 'No tiene jardín'));
+  });
+});
+
+describe('Proponer cita abre el diálogo de visita', () => {
+  // Antes «Proponer cita» solo cambiaba el estado: reservaba el animal sin fecha ni
+  // `visit`, y el adoptante leía que tenía una visita que no salía en Citas.
+  beforeEach(() => {
+    api.listAllAdoptionsForMyAnimals.mockReset();
+    api.listAllAdoptionsForMyAnimals.mockResolvedValue({
+      items: [{ id: 'a1', status: 'en_revision', animal: { name: 'Luna' }, adopter: { name: 'Ana' } }],
+    });
+  });
+
+  function futureDay() {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toLocaleDateString('en-CA');
+  }
+
+  it('pulsar «Proponer cita» abre el diálogo y no llama a setAdoptionStatus', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByText('Proponer cita'));
+
+    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    expect(within(dialog).getByText('Visita para conocer a Luna')).toBeInTheDocument();
+    expect(setAdoptionStatus).not.toHaveBeenCalled();
+  });
+
+  it('confirmar el diálogo llama a proposeAdoptionVisit', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByText('Proponer cita'));
+    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    fireEvent.change(dialog.querySelector('input[type=date]')!, { target: { value: futureDay() } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Proponer visita' }));
+
+    await waitFor(() => expect(api.proposeAdoptionVisit).toHaveBeenCalledTimes(1));
+    expect(api.proposeAdoptionVisit).toHaveBeenCalledWith('a1', expect.objectContaining({ at: expect.any(String) }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // El listado se vuelve a cargar tras proponer la visita.
+    await waitFor(() => expect(api.listAllAdoptionsForMyAnimals).toHaveBeenCalledTimes(2));
+    expect(setAdoptionStatus).not.toHaveBeenCalled();
+  });
+
+  it('cerrar el diálogo no cambia nada', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByText('Proponer cita'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(setAdoptionStatus).not.toHaveBeenCalled();
+    expect(api.proposeAdoptionVisit).not.toHaveBeenCalled();
+    expect(screen.getByText('Proponer cita')).toBeInTheDocument();
   });
 });
