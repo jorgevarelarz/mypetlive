@@ -404,6 +404,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 - Frontend (CRA): http://localhost:3001
 - Webhook Stripe: POST /api/stripe/webhook
 - Métricas Prometheus: `GET /metrics` solo responde si está definida la variable `METRICS_TOKEN` y la petición lleva `Authorization: Bearer <valor de METRICS_TOKEN>`; si no, 404.
+- Subidas públicas: `POST /api/uploads` y `POST /api/uploads/images` están limitadas por usuario y por hora con la variable `PUBLIC_UPLOADS_HOURLY` (60 si no se define). Las dos rutas comparten el contador.
 
 ## Matriz RBAC (resumen)
 - Landlord: crear/editar/publish propiedades; aprobar/validar tickets; iniciar firma contrato.
