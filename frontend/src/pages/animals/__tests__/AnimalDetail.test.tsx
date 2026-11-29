@@ -114,14 +114,20 @@ describe('Ficha del animal: «Ver mi solicitud»', () => {
     document.querySelectorAll('a').forEach(a => expect(a.getAttribute('href') || '').not.toContain('undefined'));
   });
 
-  it('una solicitud rechazada no muestra «Ver mi solicitud»', async () => {
+  // FAC-170: una solicitud rechazada o cancelada no se reabre (el servidor responde 409
+  // `adoption_closed`), así que la ficha la enlaza y dice que está cerrada en vez de
+  // ofrecer otra.
+  it('una solicitud rechazada se enlaza con su estado y no ofrece otra', async () => {
     mineWith({ id: 'ad1', status: 'rechazada', animalId: 'an1' });
     const { qc } = renderPage();
 
     await screen.findAllByText('Luna');
     await waitForMine(qc);
-    await waitFor(() => expect(screen.getAllByText('Solicitar adopción').length).toBeGreaterThan(0));
-    expect(screen.queryByText('Ver mi solicitud')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('Tu solicitud fue rechazada.').length).toBeGreaterThan(0));
+    for (const link of screen.getAllByText('Ver mi solicitud')) {
+      expect(link.closest('a')).toHaveAttribute('href', '/adoptions/ad1');
+    }
+    expect(screen.queryByText('Solicitar adopción')).not.toBeInTheDocument();
   });
 
   it('una solicitud de otro animal no muestra «Ver mi solicitud»', async () => {

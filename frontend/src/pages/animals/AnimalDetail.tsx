@@ -76,7 +76,7 @@ export default function AnimalDetail() {
   // GET /api/adoptions/mine devuelve `id`, no `_id` (como usa MyAdoptions.tsx).
   const existingRequestId = existingRequest ? String(existingRequest.id) : '';
   const closedRequestText = closedRequest
-    ? existingRequest.status === 'rechazada' ? 'Tu solicitud fue rechazada.' : 'Tu solicitud fue cancelada.'
+    ? existingRequest?.status === 'rechazada' ? 'Tu solicitud fue rechazada.' : 'Tu solicitud fue cancelada.'
     : '';
 
   usePageMeta({
