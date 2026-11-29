@@ -54,7 +54,7 @@ export async function activateWelcomePlan(opts: {
     const text =
       `¡Enhorabuena! ${animal.name} ya es parte de tu familia.\n\n` +
       `Estos son los primeros pasos que te recomendamos:\n${stepsText}${offersText}\n\n` +
-      `Sigue tu plan de bienvenida en ${base}/pets`;
+      `Sigue tu plan de bienvenida en ${base}/pet`;
 
     const stepsHtml = WELCOME_TASKS.map(
       t =>
@@ -77,7 +77,7 @@ export async function activateWelcomePlan(opts: {
         `<p style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;">¡Enhorabuena! La adopción se ha completado y ${escapeHtml(animal.name)} ya es parte de tu familia. Para que la llegada sea fácil, te dejamos una guía de primeros pasos:</p>` +
         `<ol style="margin:0;padding-left:20px;font-family:Arial,Helvetica,sans-serif;">${stepsHtml}</ol>` +
         offersHtml,
-      button: { text: 'Ver mi plan de bienvenida', url: `${base}/pets` },
+      button: { text: 'Ver mi plan de bienvenida', url: `${base}/pet` },
       footnote: 'Puedes marcar cada paso como completado desde la ficha de tu mascota en MyPetLive.',
     });
 

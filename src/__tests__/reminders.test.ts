@@ -21,6 +21,7 @@ const H = 60 * 60 * 1000;
 beforeAll(async () => {
   mongo = await startMongoMemoryServer();
   process.env.NODE_ENV = 'test';
+  process.env.FRONTEND_URL = 'https://mypetlive.es';
   await mongoose.connect(mongo.getUri());
   User = (await import('../models/user.model')).User;
   Animal = (await import('../models/animal.model')).Animal;
@@ -135,6 +136,11 @@ describe('Recordatorio del plan de bienvenida', () => {
     expect(toOwner[2]).toContain('Luna');
     expect(toOwner[2]).not.toContain('visita al veterinario'); // la hecha no se lista
     expect(toOwner[2]).toContain('ofertas de bienvenida');
+    // Enlaza a la ficha de la mascota (/pet), no a /pets (404).
+    expect(toOwner[2]).toContain('https://mypetlive.es/pet');
+    expect(toOwner[3]).toContain('https://mypetlive.es/pet');
+    expect(toOwner[2]).not.toContain('/pets');
+    expect(toOwner[3]).not.toContain('/pets');
 
     (sendEmail as jest.Mock).mockClear();
     expect(await sendWelcomeReminders(now)).toBe(0);

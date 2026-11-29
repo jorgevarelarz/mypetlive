@@ -151,7 +151,7 @@ export async function sendWelcomeReminders(now = new Date()): Promise<number> {
     const text =
       `¿Qué tal los primeros días con ${petName}? Aún tenéis estos pasos del plan de bienvenida por completar:\n` +
       pending.map(t => `- ${t.title}`).join('\n') +
-      `\n\nMárcalos desde su ficha: ${base}/pets`;
+      `\n\nMárcalos desde su ficha: ${base}/pet`;
     const html = brandedEmail({
       preheader: `Pasos pendientes del plan de bienvenida de ${petName}`,
       heading: `¿Qué tal los primeros días con ${petName}?`,
@@ -160,7 +160,7 @@ export async function sendWelcomeReminders(now = new Date()): Promise<number> {
         `<ul style="margin:0;padding-left:20px;font-family:Arial,Helvetica,sans-serif;">` +
         pending.map(t => `<li style="margin:0 0 10px;"><strong>${t.title}.</strong> ${t.description}</li>`).join('') +
         `</ul>`,
-      button: { text: 'Ver mi plan de bienvenida', url: `${base}/pets` },
+      button: { text: 'Ver mi plan de bienvenida', url: `${base}/pet` },
       footnote: 'Este es el único recordatorio que te enviaremos sobre el plan de bienvenida.',
     });
     await notify(owner.email, `Los primeros pasos con ${petName} 🐾`, text, html);
