@@ -146,10 +146,12 @@ describe('Tarjeta de cuidado diario', () => {
       ],
     });
 
-    expect(await screen.findByText('5 paseos · 11.4 km')).toBeInTheDocument();
-    expect(screen.getByText('12 comidas')).toBeInTheDocument();
-    expect(screen.getByText('Senderismo · 8.2 km · 95 min · Monte Xalo')).toBeInTheDocument();
-    expect(screen.getByText('marcado por Jorge')).toBeInTheDocument();
+    // Desde el rediseño de la 1.3 (fbe8560, 2 nov) cada línea lleva en un solo texto el
+    // detalle del último registro, quién lo marcó y el resumen de la semana.
+    expect(
+      await screen.findByText('Senderismo · 8.2 km · 95 min · Monte Xalo · marcado por Jorge · 5 esta semana · 11.4 km'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('12 esta semana')).toBeInTheDocument();
   });
 });
 
