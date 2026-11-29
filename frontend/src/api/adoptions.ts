@@ -27,7 +27,7 @@ export const ADOPTION_STATUS_LABEL: Record<AdoptionStatus, string> = {
 };
 
 export async function createAdoption(animalId: string, message?: string, answers?: Array<{ question: string; answer: string }>) {
-  const { data } = await client.post('/api/adoptions', { animalId, message, answers });
+  const { data } = await client.post('/api/adoptions', { animalId, message, answers }, { skipErrorToast: true } as any);
   return data as { ok: boolean; id: string; status: string };
 }
 
