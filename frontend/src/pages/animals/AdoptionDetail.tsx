@@ -420,7 +420,8 @@ export default function AdoptionDetail() {
                   className="border px-3 py-2 text-sm font-medium disabled:opacity-50"
                   style={{ borderColor: '#D7D0C2', borderRadius: 8 }}
                   disabled={deciding !== null}
-                  onClick={() => decide(newStatus)}
+                  // «Proponer cita» pide fecha y lugar: solo el estado reservaba el animal sin `visit`.
+                  onClick={() => (newStatus === 'cita_propuesta' ? setVisitOpen(true) : decide(newStatus))}
                 >
                   {deciding === newStatus ? 'Guardando…' : ADOPTION_ACTION_LABEL[newStatus]}
                 </button>

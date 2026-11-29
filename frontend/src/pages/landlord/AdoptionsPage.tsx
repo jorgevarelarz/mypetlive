@@ -12,6 +12,7 @@ import { speciesLabel, statusLabel } from '../../styles/mypetlive';
 import { toast } from 'react-hot-toast';
 import { nextAdoptionStatuses, ADOPTION_ACTION_LABEL as ACTION_LABEL } from '../../utils/adoptionTransitions';
 import { askAdoptionDecision } from '../../utils/adoptionDecision';
+import ProposeVisitDialog from '../../components/chat/ProposeVisitDialog';
 
 const STATUS_TONE: Record<string, string> = {
   aprobada: '#2F855A',
@@ -38,8 +39,12 @@ export default function AdoptionsPage() {
   });
   const [busy, setBusy] = useState<{ id: string; status: AdoptionShelterStatus } | null>(null);
   const [filter, setFilter] = useState<FilterKey>('abiertas');
+  const [visitFor, setVisitFor] = useState<{ id: string; animalName?: string } | null>(null);
 
   const onTransition = async (id: string, status: AdoptionShelterStatus, animalName?: string) => {
+    // «Proponer cita» va por `ProposeVisitDialog`: cambiar solo el estado reservaba el
+    // animal sin fecha ni `visit`, y el adoptante no veía la visita en Citas.
+    if (status === 'cita_propuesta') return;
     const decision = askAdoptionDecision(status, animalName);
     if (!decision) return;
     setBusy({ id, status });
@@ -211,7 +216,11 @@ export default function AdoptionsPage() {
                             ? { color: '#C53030', borderColor: '#FEB2B2' }
                             : { borderColor: '#E7E1D5' }
                         }
-                        onClick={() => onTransition(id, action, it.animal?.name)}
+                        onClick={() =>
+                          action === 'cita_propuesta'
+                            ? setVisitFor({ id, animalName: it.animal?.name })
+                            : onTransition(id, action, it.animal?.name)
+                        }
                       >
                         {busy?.id === id && busy?.status === action ? 'Guardando…' : ACTION_LABEL[action]}
                       </button>
@@ -222,6 +231,19 @@ export default function AdoptionsPage() {
             );
           })}
         </div>
+      )}
+      {visitFor && (
+        <ProposeVisitDialog
+          adoptionId={visitFor.id}
+          animalName={visitFor.animalName}
+          onClose={() => setVisitFor(null)}
+          onDone={() => {
+            setVisitFor(null);
+            refetch();
+            qc.invalidateQueries({ queryKey: ['shelter-adoptions'] });
+            qc.invalidateQueries({ queryKey: ['shelter-metrics'] });
+          }}
+        />
       )}
     </div>
   );
