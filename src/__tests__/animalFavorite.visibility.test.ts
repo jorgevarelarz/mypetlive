@@ -133,13 +133,17 @@ describe('Favoritos: visibilidad', () => {
     const order = [a, draft, stale1, c, stale2, b];
     const base = Date.UTC(2026, 0, 1);
     const uid = new mongoose.Types.ObjectId(userId);
+    const docs = order.map((id, i) => ({
+      userId: uid,
+      animalId: new mongoose.Types.ObjectId(id),
+      createdAt: new Date(base - i * 60_000),
+      updatedAt: new Date(base - i * 60_000),
+    }));
+    // Se insertan desordenados respecto a createdAt (b, stale1, a, stale2, draft, c)
+    // para que el orden natural de inserción no coincida con el esperado.
+    const byId = new Map(order.map((id, i) => [id, docs[i]]));
     await AnimalFavorite.collection.insertMany(
-      order.map((id, i) => ({
-        userId: uid,
-        animalId: new mongoose.Types.ObjectId(id),
-        createdAt: new Date(base - i * 60_000),
-        updatedAt: new Date(base - i * 60_000),
-      })),
+      [b, stale1, a, stale2, draft, c].map((id) => byId.get(id)!),
     );
 
     const res = await listFavorites();
