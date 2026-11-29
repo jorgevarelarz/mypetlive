@@ -49,7 +49,12 @@ export function useAnimalFavorites() {
       .catch(() => undefined);
   }, [queryClient, user?._id]);
 
-  const serverIds = useMemo(() => query.data?.ids || [], [query.data?.ids]);
+  // `ids` trae solo los visibles y `staleIds` los que ya no están en adopción;
+  // los dos son favoritos del usuario (corazón, quitar y aviso de Favorites.tsx).
+  const serverIds = useMemo(
+    () => [...(query.data?.ids || []), ...(query.data?.staleIds || [])],
+    [query.data?.ids, query.data?.staleIds],
+  );
   const ids = user ? serverIds : localIds;
 
   const toggle = useCallback(async (id: string) => {
@@ -67,6 +72,9 @@ export function useAnimalFavorites() {
       items: wasFavorite
         ? (current?.items || []).filter((item: any) => String(item._id || item.id) !== id)
         : current?.items || [],
+      staleIds: wasFavorite
+        ? (current?.staleIds || []).filter((item: string) => item !== id)
+        : current?.staleIds || [],
     }));
     try {
       if (wasFavorite) await removeAnimalFavorite(id);
