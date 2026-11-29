@@ -151,6 +151,29 @@ describe('Reembolsos y disputas de pedidos del marketplace', () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it('markShipped no envía si el webhook reembolsa el pedido justo después de leerlo', async () => {
+    const { order, paymentRef } = await seedOrder();
+    // La tienda lee el pedido en paid…
+    const stale = Order.hydrate({ ...order.toObject(), status: 'paid' });
+    // …pero en BD ya está reembolsado.
+    await sendEvent('charge.refunded', refund(paymentRef)).expect(200);
+    const spy = jest.spyOn(Order, 'findById').mockResolvedValueOnce(stale);
+    let res;
+    try {
+      res = await request(app)
+        .post(`/api/marketplace/orders/${order._id}/ship`)
+        .set(storeH)
+        .send({ carrier: 'Correos', code: 'ES123' })
+        .expect(409);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(res.body.error).toBe('not_payable_state');
+    const fresh = await Order.findById(order._id).lean();
+    expect(fresh.status).toBe('refunded');
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   it('una disputa no toca un pedido ya enviado', async () => {
     const { order, paymentRef } = await seedOrder('shipped');
     await sendEvent('charge.dispute.created', dispute(paymentRef)).expect(200);

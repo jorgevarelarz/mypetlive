@@ -91,14 +91,9 @@ async function confirmMarketplaceSession(session: Stripe.Checkout.Session) {
 }
 
 /**
- * Una donación reembolsada o disputada deja de dar Patitas: se marca la
- * donación y se retiran a la protectora las que recibió por ella, sin bajar
- * nunca su saldo de 0 (lo ya canjeado lo asume la plataforma).
- *
- * Si falla antes de descontar, se deja la donación como estaba y se relanza el
- * error: el webhook responde 500 y Stripe reintenta. Si lo único que falla es
- * el PatitaLog, el saldo ya está bien y reintentar descontaría dos veces, así
- * que solo se registra.
+ * Un pedido del marketplace reembolsado entero o disputado deja de poder
+ * enviarse: se marca como `refunded` o `disputed` en nuestra BD (no se llama
+ * a Stripe). Si no casa ningún pedido, no hace nada.
  */
 async function reverseMarketplaceOrder(
   paymentIntentId: string,
@@ -124,6 +119,16 @@ async function reverseMarketplaceOrder(
   // Los errores no se capturan: suben al `try` del webhook (500 y reintento).
 }
 
+/**
+ * Una donación reembolsada o disputada deja de dar Patitas: se marca la
+ * donación y se retiran a la protectora las que recibió por ella, sin bajar
+ * nunca su saldo de 0 (lo ya canjeado lo asume la plataforma).
+ *
+ * Si falla antes de descontar, se deja la donación como estaba y se relanza el
+ * error: el webhook responde 500 y Stripe reintenta. Si lo único que falla es
+ * el PatitaLog, el saldo ya está bien y reintentar descontaría dos veces, así
+ * que solo se registra.
+ */
 async function reverseDonation(
   paymentIntentId: string,
   newStatus: 'refunded' | 'disputed',

@@ -49,7 +49,8 @@ export type DeletionBlocker =
   | 'admin_account';
 
 const OPEN_APPOINTMENT = ['requested', 'confirmed', 'rescheduled'];
-const OPEN_ORDER = ['paid', 'shipped'];
+// `disputed` sigue abierto: el pago está en el aire, igual que en `paid`.
+const OPEN_ORDER = ['paid', 'disputed', 'shipped'];
 const PROFESSIONAL_ROLES = ['landlord', 'vet', 'store'];
 
 export async function findDeletionBlockers(userId: string): Promise<DeletionBlocker[]> {
