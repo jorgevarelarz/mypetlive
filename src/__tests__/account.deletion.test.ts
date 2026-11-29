@@ -145,6 +145,29 @@ describe('Borrar la cuenta propia', () => {
     expect(res.body.blockers).toContain('pending_redemptions');
   });
 
+  // FAC-172: un pedido en disputa sigue abierto, como cuando estaba en paid.
+  it('un pedido en disputa bloquea el borrado de la tienda y del comprador', async () => {
+    const storeId = new mongoose.Types.ObjectId().toHexString();
+    await User.create({ _id: storeId, name: 'Tienda', email: 'tienda@test.com', passwordHash: 'x', role: 'store' });
+    const { Order } = await import('../models/order.model');
+    await Order.create({
+      reference: 'MP-DISPUTA-1',
+      listedBy: 'partner',
+      sellerId: storeId,
+      buyer: { userId: adopterId, email: 'ana@test.com', name: 'Ana' },
+      items: [{ productId: new mongoose.Types.ObjectId(), name: 'Pienso', priceEur: 20, qty: 1 }],
+      shippingAddress: { line1: 'Calle Mayor 1', city: 'Madrid', postalCode: '28001', country: 'ES' },
+      subtotalEur: 20,
+      shippingEur: 0,
+      totalEur: 20,
+      status: 'disputed',
+      paymentRef: 'pi_disputa_borrado',
+    });
+    const { findDeletionBlockers } = await import('../utils/accountDeletion');
+    expect(await findDeletionBlockers(storeId)).toContain('open_orders_as_seller');
+    expect(await findDeletionBlockers(adopterId)).toContain('open_orders_as_buyer');
+  });
+
   it('una cita veterinaria pendiente bloquea el borrado', async () => {
     await VetAppointment.create({
       vetId, userId: adopterId, animalCode: 'MPL-TOBY01', reason: 'Vacuna', requestedAt: new Date(Date.now() + 86400000), status: 'requested',

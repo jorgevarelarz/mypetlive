@@ -69,7 +69,7 @@ export type OwnProduct = {
   active: boolean;
 };
 
-export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+export type OrderStatus = 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'disputed';
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending_payment: 'Pendiente de pago',
@@ -78,6 +78,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   delivered: 'Entregado',
   cancelled: 'Cancelado',
   refunded: 'Reembolsado',
+  disputed: 'En disputa',
 };
 
 export type ShippingAddress = {
@@ -198,7 +199,8 @@ export async function sellerOrders() {
 }
 
 export async function markShipped(id: string, tracking: { carrier?: string; code?: string }) {
-  const { data } = await client.post(`/api/marketplace/orders/${id}/ship`, tracking);
+  // Sin el toast global: ShipForm traduce los 409 (reembolsado, en disputa…).
+  const { data } = await client.post(`/api/marketplace/orders/${id}/ship`, tracking, { skipErrorToast: true } as any);
   return data as { ok: boolean; status: OrderStatus; tracking?: Order['tracking'] };
 }
 

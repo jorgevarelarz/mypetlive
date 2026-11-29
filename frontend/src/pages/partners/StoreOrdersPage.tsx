@@ -32,11 +32,15 @@ function ShipForm({ order, onDone }: { order: Order; onDone: () => void }) {
     },
     onError: (error: any) => {
       const code2 = error?.response?.data?.error;
-      toast.error(
-        code2 === 'not_payable_state'
-          ? 'Este pedido ya no está en un estado que se pueda enviar.'
-          : 'No hemos podido marcar el envío.',
-      );
+      const conflictMessages: Record<string, string> = {
+        order_refunded: 'Este pedido se ha reembolsado: no lo envíes.',
+        order_disputed: 'El pago de este pedido está en disputa: no lo envíes.',
+        not_payable_state: 'Este pedido ya no está en un estado que se pueda enviar.',
+      };
+      const conflict = code2 ? conflictMessages[code2] : undefined;
+      toast.error(conflict || 'No hemos podido marcar el envío.');
+      // La lista estaba desactualizada: se recarga para ver el estado real.
+      if (conflict) onDone();
     },
   });
 
@@ -147,9 +151,18 @@ export default function StoreOrdersPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ display: 'grid', gap: 2 }}>
                 <strong style={{ fontSize: 15 }}>{order.reference}</strong>
-                <span style={{ color: MPL.tealDark, fontSize: 12.5, fontWeight: 700 }}>
+                <span
+                  style={{
+                    color: order.status === 'refunded' || order.status === 'disputed' ? MPL.coralDark : MPL.tealDark,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                  }}
+                >
                   {ORDER_STATUS_LABELS[order.status]}
                 </span>
+                {(order.status === 'refunded' || order.status === 'disputed') && (
+                  <span style={{ color: MPL.coralDark, fontSize: 12.5 }}>No envíes este pedido</span>
+                )}
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontWeight: 800 }}>{formatPriceEur(order.totalEur)}</div>
