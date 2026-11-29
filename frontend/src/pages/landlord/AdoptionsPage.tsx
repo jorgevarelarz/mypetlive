@@ -11,6 +11,7 @@ import {
 import { speciesLabel, statusLabel } from '../../styles/mypetlive';
 import { toast } from 'react-hot-toast';
 import { nextAdoptionStatuses, ADOPTION_ACTION_LABEL as ACTION_LABEL } from '../../utils/adoptionTransitions';
+import { askAdoptionDecision } from '../../utils/adoptionDecision';
 
 const STATUS_TONE: Record<string, string> = {
   aprobada: '#2F855A',
@@ -20,9 +21,6 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 const OPEN_STATES = ['recibida', 'cuestionario_pendiente', 'en_revision', 'info_adicional', 'cita_propuesta', 'preaprobada'];
-
-// Tope que impone `adoptionStatusSchema` en el servidor (`note: z.string().max(1000)`).
-const NOTE_MAX_LENGTH = 1000;
 
 const FILTERS = [
   { key: 'abiertas', label: 'Abiertas' },
@@ -42,44 +40,11 @@ export default function AdoptionsPage() {
   const [filter, setFilter] = useState<FilterKey>('abiertas');
 
   const onTransition = async (id: string, status: AdoptionShelterStatus, animalName?: string) => {
-    let note: string | undefined;
-    if (status === 'info_adicional') {
-      // La nota se le envía al adoptante y es todo lo que va a leer: pedir información
-      // sin decir cuál lo dejaba en un estado sin salida. Aquí sí es obligatoria.
-      const answer = window.prompt('¿Qué información necesitas del adoptante?')?.trim();
-      if (!answer) {
-        toast.error('Indica qué información necesitas para que el adoptante sepa qué enviarte.');
-        return;
-      }
-      note = answer;
-    } else if (status === 'rechazada') {
-      // Cancelar no es «rechazar sin motivo»: `rechazada` es terminal y avisa al
-      // adoptante, así que solo se rechaza si la protectora acepta el diálogo.
-      const answer = window.prompt('Motivo del rechazo (opcional):');
-      if (answer === null) return;
-      note = answer.trim() || undefined;
-    }
-    // `adoptionStatusSchema` valida `note` con `.max(1000)`: pasarse devuelve un 400 de
-    // validación y la transición entera se cae con un "No se pudo actualizar" opaco.
-    // Mejor recortar y decirlo que perder el cambio de estado.
-    if (note && note.length > NOTE_MAX_LENGTH) {
-      note = note.slice(0, NOTE_MAX_LENGTH);
-      toast(`La nota se ha recortado a ${NOTE_MAX_LENGTH} caracteres, que es el máximo que acepta el servidor.`);
-    }
-    // Aprobar traspasa el animal al adoptante y el panel ya no ofrece marcha atrás:
-    // confirmación explícita. El backend cierra además el resto de candidaturas
-    // del mismo animal, así que se avisa de las dos cosas.
-    if (
-      status === 'aprobada' &&
-      !window.confirm(
-        `¿Aprobar la adopción de ${animalName || 'este animal'}? El animal pasará a ser del adoptante, se cerrarán el resto de solicitudes para él y no podrás deshacerlo.`,
-      )
-    ) {
-      return;
-    }
+    const decision = askAdoptionDecision(status, animalName);
+    if (!decision) return;
     setBusy({ id, status });
     try {
-      await setAdoptionStatus(id, status, note);
+      await setAdoptionStatus(id, status, decision.note);
       toast.success('Estado actualizado');
       await refetch();
       // El dashboard vive de otras claves: sin esto los contadores y el tablero
