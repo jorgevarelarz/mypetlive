@@ -158,6 +158,16 @@ describe('Cesión entre particulares', () => {
     expect(r.body.error).toBe('too_young');
   });
 
+  it('rechazar a otro solicitante con alguien elegido no libera el animal', async () => {
+    const animalId = await published();
+    const a1 = (await request(app).post('/api/adoptions').set(H(taker)).send({ animalId }).expect(201)).body.id;
+    const a2 = (await request(app).post('/api/adoptions').set(H(other)).send({ animalId }).expect(201)).body.id;
+    await request(app).post(`/api/rehome/adoptions/${a1}/choose`).set(H(giver)).expect(200);
+    expect((await Animal.findById(animalId).lean()).status).toBe('reservado');
+    await request(app).post(`/api/rehome/adoptions/${a2}/reject`).set(H(giver)).expect(200);
+    expect((await Animal.findById(animalId).lean()).status).toBe('reservado');
+  });
+
   it('rechazar y retirar el anuncio cierran las solicitudes; al desactivar, se oculta', async () => {
     const animalId = await published();
     const a1 = (await request(app).post('/api/adoptions').set(H(taker)).send({ animalId }).expect(201)).body.id;
