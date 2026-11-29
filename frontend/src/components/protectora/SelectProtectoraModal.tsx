@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listProtectoras, type ProtectoraOption } from '../../api/protectoras';
 
@@ -21,16 +21,27 @@ export default function SelectProtectoraModal({ open, selectedId, onClose, onCon
   const options = useMemo(() => data?.items || [], [data]);
   const [value, setValue] = useState<string>(selectedId || '');
 
+  // El valor inicial se fija una sola vez por apertura: después manda lo que
+  // elige el usuario. Al cerrar se olvida y la siguiente apertura parte de nuevo
+  // de selectedId (o de la primera opción, cuando lleguen).
+  const initializedRef = useRef(false);
+
   useEffect(() => {
-    if (!open) return;
-    if (selectedId) {
-      setValue(selectedId);
+    if (!open) {
+      initializedRef.current = false;
       return;
     }
-    if (!value && options.length > 0) {
-      setValue(options[0].id);
+    if (initializedRef.current) return;
+    if (selectedId) {
+      setValue(selectedId);
+      initializedRef.current = true;
+      return;
     }
-  }, [open, selectedId, options, value]);
+    if (options.length > 0) {
+      setValue(options[0].id);
+      initializedRef.current = true;
+    }
+  }, [open, selectedId, options]);
 
   if (!open) return null;
 
