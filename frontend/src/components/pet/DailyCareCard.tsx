@@ -5,6 +5,7 @@ import { CalcoCalendarioHuella, CalcoCheck, CalcoComida, CalcoComidaTachada, Cal
 import { M } from './maqueta';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
+import { pickCareQuip } from '../../utils/careQuips';
 import {
   getAnimalCare,
   markAnimalFeeding,
@@ -101,11 +102,7 @@ export default function DailyCareCard({ animalId, species, onMarked, showPantry 
       return markAnimalWalk(animalId, draft!);
     },
     onSuccess: () => {
-      toast.success(
-        sheet === 'feed' ? 'Gracias por cuidar de él 🌿'
-        : sheet === 'litter' ? 'Gracias por mantener su espacio limpio ✨'
-        : '¡Paseo registrado! 🐾',
-      );
+      toast.success(pickCareQuip(sheet === 'feed' ? 'feed' : sheet === 'litter' ? 'litter' : 'walk'));
       closeSheet();
       refetch();
       queryClient.invalidateQueries({ queryKey: ['my-pets'] });

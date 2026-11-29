@@ -1,0 +1,128 @@
+// Frases que salen al marcar una comida, un cambio de arena o un paseo (29 nov 2026,
+// Jorge: «frases graciosas… un total de 100»). Sin pronombres de género: la mascota
+// puede ser macho o hembra. Las de arena valen para gatos y conejos; las de paseo, perros.
+
+export type CareKind = 'feed' | 'litter' | 'walk';
+
+export const CARE_QUIPS: Record<CareKind, string[]> = {
+  feed: [
+    '¡Plato servido! En esta casa se come de lujo.',
+    'Comida apuntada. Su estómago te lo agradece en silencio… de momento.',
+    'Hecho. Ahora toca la siesta de después de comer.',
+    '¡Ñam! Otra comida a la cuenta.',
+    'Servido. Si te mira como si no hubiera comido, que sepas que sí.',
+    'Apuntado: nadie podrá decir que aquí se pasa hambre.',
+    'Cuenco lleno, corazón contento.',
+    'Comida registrada. El chef de la casa vuelve a triunfar.',
+    'Listo. Cinco estrellas en la reseña de su barriga.',
+    'Apuntado. Ya puedes ignorar esa mirada de pena: ha comido.',
+    '¡Marchando una ración! Y anotada.',
+    'Comida hecha. Ahora solo falta que no te pida el postre.',
+    'Registrado. Si alguien pregunta, ya ha comido. Aunque diga lo contrario.',
+    'Plato limpio en tres, dos, uno…',
+    'Hecho. El mejor camarero del barrio eres tú.',
+    'Apuntado. Hoy no hay huelga de hambre.',
+    '¡Comida servida! Que aproveche.',
+    'Anotado. Su agenda de hoy: comer, dormir y repetir.',
+    'Listo. Puntualidad de restaurante con estrella.',
+    'Comida apuntada. La despensa tiembla.',
+    'Hecho. Un día más sin que nadie se quede con hambre.',
+    'Registrado. Así nadie de casa le pone una segunda ración por error.',
+    '¡Cuenco servido! Ahora a esperar el «gracias» en forma de siesta.',
+    'Apuntado. Si pudiera, te dejaría propina.',
+    'Comida anotada. Estómago satisfecho, cuidador también.',
+    '¡Al plato! Y al registro.',
+    'Hecho. El menú del día ha sido un éxito.',
+    'Comida registrada. Ya nadie le puede colar otra cena.',
+    'Listo. Bien comido y bien apuntado.',
+    'Servido. Lo que tarde en comérselo es otra historia.',
+    'Anotado. La báscula del veterinario lo agradecerá.',
+    '¡Ñam ñam registrado!',
+    'Comida hecha. Su fan número uno sigues siendo tú.',
+    'Apuntado. Desayuno, comida o cena: lo importante es no olvidarla.',
+    'Listo. Ya puede volver a su trabajo: dormir.',
+    'Plato servido. Nota mental: no aceptar sobornos de ojitos.',
+    'Registrado. Con esto ya hay energía para la próxima trastada.',
+    'Comida apuntada. Más puntual que un reloj suizo.',
+    'Hecho. Barriga llena, casa tranquila.',
+    '¡Servicio de habitaciones completado!',
+  ],
+  litter: [
+    'Arena limpia. Su trono vuelve a estar a la altura.',
+    'Hecho. El baño más limpio de la casa es el suyo.',
+    'Apuntado. Gracias por hacer el trabajo que nadie quiere.',
+    'Arena cambiada. Tu nariz te lo agradece.',
+    'Listo. Servicio de limpieza de cinco estrellas.',
+    'Registrado. Ahora a esperar el estreno (no tardará).',
+    'Arenero como nuevo. Esto también es amor.',
+    'Hecho. Misión poco glamurosa, pero cumplida.',
+    'Cambio de arena anotado. Héroe sin capa.',
+    'Apuntado. Nadie lo aplaude, pero se nota.',
+    'Arena nueva, vida nueva.',
+    'Listo. Ya puede volver a enterrar sus tesoros.',
+    'Registrado. La casa huele mejor desde ya.',
+    'Arena limpia. Que no se diga que aquí se descuida el baño.',
+    'Hecho. Su baño privado vuelve a relucir.',
+    'Apuntado. Gracias por no hacerle esperar con el baño sucio.',
+    'Arena cambiada. Se acabaron las caras raras al entrar.',
+    'Listo. El trono está preparado para su majestad.',
+    'Registrado. Esto merece un café.',
+    'Arena nueva. Seguro que la estrena justo cuando te sientes.',
+    'Hecho. Ni rastro de olores, ni de quejas.',
+    'Apuntado. Su baño, impecable; tu karma, también.',
+    'Arenero limpio. Hoy no habrá protestas en forma de sorpresa fuera.',
+    'Listo. Limpieza hecha y apuntada: nadie la repetirá por error.',
+    'Arena cambiada. Así sí da gusto.',
+    'Registrado. Mantenimiento del baño al día.',
+    'Hecho. Lo más difícil del día ya está.',
+    'Arena limpia. Ahora a lavarse las manos y a otra cosa.',
+    'Apuntado. Su rincón vuelve a estar como el primer día.',
+    'Listo. Pocas cosas dicen «te quiero» como un arenero limpio.',
+  ],
+  walk: [
+    '¡Paseo apuntado! Seguro que ha olido medio barrio.',
+    'Hecho. Cola contenta, patas cansadas.',
+    'Registrado. Otra ronda de inspección del barrio completada.',
+    '¡Paseo hecho! Ahora toca agua y siesta.',
+    'Apuntado. Las farolas del barrio ya tienen sus mensajes al día.',
+    'Listo. Ejercicio hecho para los dos.',
+    'Paseo registrado. Tus pasos también cuentan.',
+    '¡Vuelta completada! Seguro que ha saludado a medio vecindario.',
+    'Hecho. Nada como un buen paseo para volver a casa feliz.',
+    'Apuntado. Patas limpias… o no tanto.',
+    'Paseo anotado. Su red social de olores está actualizada.',
+    '¡Hecho! Ahora te seguirá mirando por si cae otro.',
+    'Registrado. Kilómetros de felicidad sumados.',
+    'Listo. Otro paseo en su diario de aventuras.',
+    'Paseo hecho. El sofá os espera.',
+    '¡Apuntado! Si llovía, al menos ya estáis en casa.',
+    'Hecho. Hoy ha visto mundo.',
+    'Paseo registrado. ¿Quién ha paseado a quién?',
+    'Apuntado. Ya puede contar a los demás perros todo lo que ha visto.',
+    '¡Vuelta al barrio completada!',
+    'Listo. Energía gastada, casa en paz.',
+    'Paseo anotado. Así nadie de casa sale otra vez sin saberlo (aunque no habría quejas).',
+    'Hecho. Ahora sí que se ha ganado la siesta.',
+    'Registrado. El mejor momento de su día, apuntado.',
+    '¡Paseo hecho! Medalla al mejor compañero de ruta.',
+    'Apuntado. Cada paseo cuenta, para los dos.',
+    'Listo. Ruta completada sin soltar la correa.',
+    'Paseo registrado. Mañana, a por más.',
+    '¡Hecho! Ha marcado territorio y tú has marcado el paseo.',
+    'Apuntado. Pocas cosas le hacen tan feliz como esto.',
+  ],
+};
+
+export const CARE_EMOJI: Record<CareKind, string> = { feed: '🍽️', litter: '✨', walk: '🐾' };
+
+// Las últimas que han salido de cada tipo, para no repetirlas seguidas.
+const recent: Record<CareKind, string[]> = { feed: [], litter: [], walk: [] };
+const NO_REPEAT = 8;
+
+export function pickCareQuip(kind: CareKind, random: () => number = Math.random): string {
+  const all = CARE_QUIPS[kind];
+  const pool = all.filter(q => !recent[kind].includes(q));
+  const quip = (pool.length ? pool : all)[Math.floor(random() * (pool.length || all.length))];
+  recent[kind] = [quip, ...recent[kind]].slice(0, NO_REPEAT);
+  return `${quip} ${CARE_EMOJI[kind]}`;
+}
