@@ -21,13 +21,13 @@ export const WELCOME_TASKS: WelcomeTaskDef[] = [
     key: 'vet_visit',
     title: 'Agenda la primera visita al veterinario',
     description: 'Una revisión inicial en los primeros 15 días confirma que todo va bien y abre su historial clínico.',
-    link: '/vets',
+    link: '/citas',
   },
   {
     key: 'daily_care',
     title: 'Activa el cuidado diario',
     description: 'Registra comida y arena en su ficha para llevar el día a día sin olvidos.',
-    link: '/pets',
+    link: '/pet',
   },
   {
     key: 'passport',

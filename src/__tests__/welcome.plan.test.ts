@@ -22,6 +22,7 @@ beforeAll(async () => {
   process.env.MONGO_URL = mongo.getUri();
   process.env.NODE_ENV = 'test';
   process.env.ALLOW_UNVERIFIED = 'true';
+  process.env.FRONTEND_URL = 'https://mypetlive.es';
   const mod = await import('../app');
   app = mod.app || mod.default;
   User = (await import('../models/user.model')).User;
@@ -108,6 +109,32 @@ describe('Plan de bienvenida post-adopción', () => {
     expect(toAdopter[2]).toContain('Kit de bienvenida gatuno');
     // HTML brandeado como cuarto argumento.
     expect(toAdopter[3]).toContain('plan de bienvenida');
+    // Los enlaces llevan a la ficha de la mascota (/pet), no a /pets (404).
+    expect(toAdopter[2]).toContain('https://mypetlive.es/pet');
+    expect(toAdopter[3]).toContain('https://mypetlive.es/pet');
+    expect(toAdopter[2]).not.toContain('/pets');
+    expect(toAdopter[3]).not.toContain('/pets');
+  });
+
+  it('las tareas enlazan a rutas que existen en el frontend', async () => {
+    const { WELCOME_TASKS } = await import('../models/welcomePlan.model');
+    const byKey = Object.fromEntries(WELCOME_TASKS.map(t => [t.key, t]));
+    expect(byKey.daily_care.link).toBe('/pet');
+    expect(byKey.vet_visit.link).toBe('/citas');
+    for (const t of WELCOME_TASKS) {
+      if (t.link !== undefined) expect(['/pet', '/citas', '/coupons']).toContain(t.link);
+    }
+  });
+
+  it('un plan guardado antes del cambio se sirve con los enlaces nuevos', async () => {
+    const animalId = await publishAnimal();
+    // Plan antiguo: en BD solo hay key/doneAt, nunca el enlace.
+    await WelcomePlan.create({ animalId, ownerId: adopterId, tasks: [{ key: 'vet_visit', doneAt: new Date() }] });
+
+    const res = await request(app).get(`/api/welcome/${animalId}`).set(adopterH).expect(200);
+    const byKey = Object.fromEntries(res.body.tasks.map((t: any) => [t.key, t]));
+    expect(byKey.vet_visit.link).toBe('/citas');
+    expect(byKey.daily_care.link).toBe('/pet');
   });
 
   it('aprobar dos veces no duplica el plan', async () => {
