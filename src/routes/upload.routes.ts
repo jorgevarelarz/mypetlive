@@ -82,8 +82,24 @@ function getBaseUrl(req: any): string {
   return `${proto}://${host}`;
 }
 
+// Límite por usuario y por hora de las subidas públicas (FAC-173): sin él,
+// cualquier cuenta podía llenar el disco. Una sola instancia para /uploads y
+// /uploads/images, así comparten contador. Va antes de multer: una petición
+// rechazada no lee el cuerpo ni escribe nada.
+const publicUploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: Number(process.env.PUBLIC_UPLOADS_HOURLY || 60),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: any) => String(req.user?._id || req.user?.id || req.ip),
+  handler: (_req, res) => res.status(429).json({
+    error: 'too_many_uploads',
+    message: 'Has subido demasiados archivos en poco tiempo. Prueba de nuevo más tarde.',
+  }),
+});
+
 // POST /api/uploads/images (multiple)
-router.post('/uploads/images', authenticate as any, (req, res, next) => {
+router.post('/uploads/images', authenticate as any, publicUploadLimiter, (req, res, next) => {
   upload.array('files', 6)(req as any, res as any, async (err: any) => {
     try {
     if (err) return res.status(400).json({ error: err.message || 'upload_error' });
@@ -99,7 +115,7 @@ router.post('/uploads/images', authenticate as any, (req, res, next) => {
 });
 
 // POST /api/uploads (single file)
-router.post('/uploads', authenticate as any, (req, res, next) => {
+router.post('/uploads', authenticate as any, publicUploadLimiter, (req, res, next) => {
   upload.single('file')(req as any, res as any, async (err: any) => {
     try {
     if (err) return res.status(400).json({ error: err.message || 'upload_error' });
