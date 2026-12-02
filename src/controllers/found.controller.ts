@@ -4,7 +4,7 @@ import { FoundAnimal, FoundClaim } from '../models/foundAnimal.model';
 import { Animal } from '../models/animal.model';
 import { Adoption } from '../models/adoption.model';
 import { User } from '../models/user.model';
-import { ensureConversation, postSystemMessage, displayName } from '../utils/chat';
+import { ensureConversation, postSystemMessage, displayName, fosterRefId } from '../utils/chat';
 import { normalizeSpecies } from '../utils/species';
 import { canReceiveDonations } from '../utils/shelterVerification';
 import { sendPushToUser } from '../utils/push';
@@ -199,21 +199,22 @@ export async function requestFoster(req: Request, res: Response) {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1000) : '';
   const intent = req.body?.intent === 'keep' ? 'keep' : 'find_home';
 
-  f.foster = { shelterId: String(shelterId), intent, message, requestedAt: new Date(), signatures: [] };
+  // Cada solicitud, su conversación: la protectora que rechazó no ve la nueva.
+  f.foster = { shelterId: String(shelterId), requestId: new Types.ObjectId().toHexString(), intent, message, requestedAt: new Date(), signatures: [] };
   f.status = 'acogida_pedida';
   await f.save();
   const me = uid(req);
   const finder: any = await User.findById(me).select('name').lean();
   const what = f.name ? `«${f.name}»` : `un ${f.species === 'cat' ? 'gato' : f.species === 'dog' ? 'perro' : 'animal'} encontrado`;
   await postSystemMessage({
-    kind: 'foster', refId: String(f._id), code: 'foster.requested', actorId: me,
+    kind: 'foster', refId: fosterRefId(f), code: 'foster.requested', actorId: me,
     body: intent === 'keep'
       ? `${displayName(finder)} ha encontrado ${what} en ${f.foundPlace} y quiere quedárselo. Os pide que lo registréis a vuestro nombre y se lo deis en adopción. El animal sigue en su casa: no ocupa sitio en el refugio.`
       : `${displayName(finder)} pide acogida para ${what} (encontrado en ${f.foundPlace}). El animal sigue en su casa como casa de acogida: no ocupa sitio en el refugio. Vosotros lo registráis y le buscáis familia.`,
     payload: { foundId: String(f._id) },
   });
   if (message) {
-    const conv = await ensureConversation('foster', String(f._id));
+    const conv = await ensureConversation('foster', fosterRefId(f));
     const Message = (await import('../models/message.model')).default;
     await Message.create({ conversationId: String(conv._id), senderId: me, type: 'user', body: message, readBy: [me] });
   }
@@ -274,7 +275,7 @@ export async function acceptFoster(req: Request, res: Response) {
   f.markModified('foster');
   await f.save();
   await postSystemMessage({
-    kind: 'foster', refId: String(f._id), code: 'foster.accepted', actorId: uid(req),
+    kind: 'foster', refId: fosterRefId(f), code: 'foster.accepted', actorId: uid(req),
     body: `${displayName({ ...shelter, role: 'landlord' })} acepta la acogida. Falta que firmes el acuerdo de casa de acogida.`,
     payload: { foundId: String(f._id) },
   });
@@ -292,7 +293,7 @@ export async function rejectFoster(req: Request, res: Response) {
   f.status = 'buscando';
   await f.save();
   await postSystemMessage({
-    kind: 'foster', refId: String(f._id), code: 'foster.rejected', actorId: uid(req),
+    kind: 'foster', refId: fosterRefId(f), code: 'foster.rejected', actorId: uid(req),
     body: 'La protectora no puede acogerlo ahora. Puedes pedírselo a otra.',
     payload: { foundId: String(f._id) },
   });
@@ -357,7 +358,7 @@ export async function signAgreement(req: Request, res: Response) {
   f.status = 'en_acogida';
   await f.save();
   await postSystemMessage({
-    kind: 'foster', refId: String(f._id), code: 'foster.signed', actorId: me,
+    kind: 'foster', refId: fosterRefId(f), code: 'foster.signed', actorId: me,
     body: keep
       ? `${fullName} ha firmado el acuerdo. La protectora tiene la adopción a su nombre en «Solicitudes de adopción»: cuando le ponga el chip a nombre de la protectora y la apruebe, pasará a su «Mi mascota».`
       : `${fullName} ha firmado el acuerdo: ya es casa de acogida. La ficha del animal está en el panel de la protectora como borrador; la completará y la publicará.`,

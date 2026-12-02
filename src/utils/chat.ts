@@ -17,6 +17,11 @@ export class ChatError extends Error {
   }
 }
 
+/** Clave de la conversación de la solicitud de acogida vigente de un FoundAnimal. */
+export function fosterRefId(f: any): string {
+  return f.foster?.requestId || String(f._id);
+}
+
 type Resolved = { participants: string[]; meta: Record<string, string> };
 
 /** Las dos personas de la conversación y los ids que la atan a su origen. */
@@ -46,10 +51,19 @@ async function resolve(kind: string, refId: string): Promise<Resolved> {
     return { participants: [claim.claimantId, claim.finderId], meta: { foundId: claim.foundId, claimantId: claim.claimantId, finderId: claim.finderId } };
   }
   if (kind === 'foster') {
-    const found: any = await FoundAnimal.findById(refId).select('finderId foster').lean();
+    // Cada solicitud tiene su clave (`foster.requestId`); las anteriores a ese
+    // campo usan el id del animal.
+    let found: any = await FoundAnimal.findOne({ 'foster.requestId': refId }).select('finderId foster').lean();
+    if (!found) {
+      found = await FoundAnimal.findById(refId).select('finderId foster').lean();
+      if (found?.foster?.requestId) found = null;
+    }
     if (!found?.foster?.shelterId) throw new ChatError('Foster not found', 404);
     const finderId = String(found.finderId);
-    return { participants: [finderId, found.foster.shelterId], meta: { foundId: refId, finderId, shelterId: found.foster.shelterId } };
+    const shelterId = String(found.foster.shelterId);
+    const meta: Record<string, string> = { foundId: String(found._id), finderId, shelterId };
+    if (found.foster.requestId) meta.requestId = String(found.foster.requestId);
+    return { participants: [finderId, shelterId], meta };
   }
   throw new ChatError('Invalid kind', 400);
 }
@@ -61,6 +75,11 @@ async function resolve(kind: string, refId: string): Promise<Resolved> {
  */
 export async function ensureConversation(kind: string, refId: string, userId?: string) {
   if (!refId || !/^[a-f0-9]{24}$/i.test(String(refId))) throw new ChatError('Invalid refId', 400);
+  if (kind === 'foster') {
+    // Con el id del animal se llega a la conversación de la solicitud vigente.
+    const found: any = await FoundAnimal.findById(refId).select('foster.requestId').lean();
+    if (found?.foster?.requestId) refId = String(found.foster.requestId);
+  }
   let conv = await Conversation.findOne({ kind, refId });
   if (!conv) {
     const { participants, meta } = await resolve(kind, String(refId));
@@ -199,13 +218,16 @@ export async function summarize(convs: IConversation[] | any[], userId: string) 
       // foto y el nombre salen del propio registro de «encontrado».
       const SP: Record<string, string> = { dog: 'Perro', cat: 'Gato', rabbit: 'Conejo', bird: 'Ave', ferret: 'Hurón' };
       animal = f ? { _id: f._id, name: f.name || `${SP[f.species] || 'Animal'} encontrado`, images: f.images, species: f.species } : undefined;
+      // Acogida de una solicitud anterior (la protectora la rechazó): cerrada,
+      // sin enseñar el estado de la solicitud vigente con otra protectora.
+      const stale = c.kind === 'foster' && (c.meta?.requestId || null) !== (f?.foster?.requestId || null);
       context = {
         type: c.kind === 'foster' ? 'foster' : 'found',
         foundId: String(c.meta?.foundId || c.refId),
-        status: f?.status,
+        status: stale ? 'rechazada' : f?.status,
         animalId: f?.animalId,
-        fosterAccepted: Boolean(f?.foster?.acceptedAt),
-        fosterSigned: Boolean(f?.foster?.signatures?.length),
+        fosterAccepted: stale ? false : Boolean(f?.foster?.acceptedAt),
+        fosterSigned: stale ? false : Boolean(f?.foster?.signatures?.length),
         role: c.meta?.finderId === userId ? 'finder' : c.kind === 'foster' ? 'shelter' : 'claimant',
       };
     } else {

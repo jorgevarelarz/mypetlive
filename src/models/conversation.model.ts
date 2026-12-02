@@ -28,6 +28,13 @@ export interface IConversation extends Document {
     appointmentId?: string;
     vetId?: string;
     ownerId?: string;
+    // Animal encontrado (found_claim y foster): `foundId` es siempre el id del
+    // FoundAnimal. En foster, `refId` es el `foster.requestId` de la solicitud
+    // (o el `foundId` en las anteriores a ese campo) y `requestId` lo repite;
+    // si no coincide con la solicitud vigente, la conversación está cerrada.
+    foundId?: string;
+    finderId?: string;
+    requestId?: string;
     // Restos de RentalApp que aún lee stripe.webhook (contractId…).
     [legacy: string]: string | undefined;
   };
