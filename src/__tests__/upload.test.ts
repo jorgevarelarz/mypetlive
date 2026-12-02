@@ -73,13 +73,18 @@ describe('Subida de ficheros', () => {
   });
 
   it('no guarda ningún archivo cuando un lote contiene una imagen inválida', async () => {
-    const dir = path.join(process.cwd(), 'uploads');
-    const before = (await fs.promises.readdir(dir)).sort();
+    // Se miran solo los ficheros que escribe ESTA petición: comparar el listado
+    // de uploads/ entero fallaba cuando otra suite en paralelo
+    // (upload.ratelimit.test.ts) creaba o borraba ficheros en la misma carpeta.
     const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'red' } }).png().toBuffer();
-    await request(app).post('/api/uploads/images').set(uploadHeaders)
-      .attach('files', png, 'valida.png')
-      .attach('files', Buffer.from('<script>alert(1)</script>'), 'falsa.png').expect(400);
-    expect((await fs.promises.readdir(dir)).sort()).toEqual(before);
+    const writeSpy = jest.spyOn(fs.promises, 'writeFile');
+    try {
+      await request(app).post('/api/uploads/images').set(uploadHeaders)
+        .attach('files', png, 'valida.png')
+        .attach('files', Buffer.from('<script>alert(1)</script>'), 'falsa.png').expect(400);
+      const written = writeSpy.mock.calls.map(([file]) => String(file));
+      for (const file of written) expect(fs.existsSync(file)).toBe(false);
+    } finally { writeSpy.mockRestore(); }
   });
 
   it('permite documentos PDF pero los rechaza en la galería de imágenes', async () => {
