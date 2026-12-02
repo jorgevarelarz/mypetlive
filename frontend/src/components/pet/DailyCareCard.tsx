@@ -67,7 +67,7 @@ function entryDetail(entry?: CareEntry) {
 
 export default function DailyCareCard({ animalId, species, onMarked, showPantry = true, compact = false }: Props) {
   const queryClient = useQueryClient();
-  const { data, refetch } = useQuery({
+  const { data, refetch, isLoading, isError, isFetching } = useQuery({
     queryKey: ['animal-care', animalId],
     queryFn: () => getAnimalCare(animalId),
     enabled: !!animalId,
@@ -145,13 +145,29 @@ export default function DailyCareCard({ animalId, species, onMarked, showPantry 
   const today = (entry?: CareEntry | null) => !!entry && new Date(entry.createdAt).toDateString() === new Date().toDateString();
   const fedToday = today(lastFeed);
   const walkedToday = today(lastWalk);
-  const headline = fedToday && (!showWalk || walkedToday)
-    ? 'Hoy ya está todo apuntado.'
-    : !fedToday && showWalk && !walkedToday
-      ? 'Aún no registramos una comida ni un paseo hoy.'
-      : !fedToday
-        ? 'Aún no registramos una comida hoy.'
-        : 'Aún no registramos un paseo hoy.';
+  // Sin respuesta todavía (o con la consulta fallida y sin caché) no sabemos si hay
+  // registros: decir «Aún no registramos…» sería falso. Con caché se muestra lo que hay.
+  const historyState: 'loading' | 'error' | 'ready' = isLoading && !data
+    ? 'loading'
+    : isError && !data
+      ? 'error'
+      : 'ready';
+  const ready = historyState === 'ready';
+  const marksDisabled = historyState === 'loading';
+  const retry = <RetryButton fetching={isFetching} onClick={() => refetch()} />;
+  const lineTitle = (text: string) => (historyState === 'loading' ? 'Comprobando…' : historyState === 'error' ? 'Sin comprobar' : text);
+
+  const headline = historyState === 'loading'
+    ? 'Comprobando el historial…'
+    : historyState === 'error'
+      ? 'No hemos podido comprobar el historial'
+      : fedToday && (!showWalk || walkedToday)
+        ? 'Hoy ya está todo apuntado.'
+        : !fedToday && showWalk && !walkedToday
+          ? 'Aún no registramos una comida ni un paseo hoy.'
+          : !fedToday
+            ? 'Aún no registramos una comida hoy.'
+            : 'Aún no registramos un paseo hoy.';
 
   return (
     <div style={compact
@@ -165,14 +181,25 @@ export default function DailyCareCard({ animalId, species, onMarked, showPantry 
             <h2 style={{ margin: 0, fontFamily: M.titulos, fontSize: 19.5, fontWeight: 700, color: M.tinta }}>Cuidado diario</h2>
           </div>
           <div style={{ display: 'grid', gap: 9, margin: '10px 0 0 12px' }}>
-            <CompactLine icon={<CalcoComidaTachada size={19} />} text={lastFeed ? `Comió ${since(lastFeed.createdAt)}` : 'Aún no registramos una comida'} />
-            {showWalk && <CompactLine icon={<CalcoPasos size={19} />} text={lastWalk ? `Paseó ${since(lastWalk.createdAt)}` : 'Aún no registramos un paseo'} />}
-            {showLitter && <CompactLine icon={<Sparkles size={15} color={M.verde} />} text={lastLitter ? `Arena cambiada ${since(lastLitter.createdAt)}` : 'Aún no registramos un cambio de arena'} />}
+            {historyState === 'loading' && <CompactLine icon={<CalcoComidaTachada size={19} />} text="Comprobando el historial…" />}
+            {historyState === 'error' && (
+              <>
+                <CompactLine icon={<CalcoComidaTachada size={19} />} text="No hemos podido comprobar el historial" />
+                <div>{retry}</div>
+              </>
+            )}
+            {ready && (
+              <>
+                <CompactLine icon={<CalcoComidaTachada size={19} />} text={lastFeed ? `Comió ${since(lastFeed.createdAt)}` : 'Aún no registramos una comida'} />
+                {showWalk && <CompactLine icon={<CalcoPasos size={19} />} text={lastWalk ? `Paseó ${since(lastWalk.createdAt)}` : 'Aún no registramos un paseo'} />}
+                {showLitter && <CompactLine icon={<Sparkles size={15} color={M.verde} />} text={lastLitter ? `Arena cambiada ${since(lastLitter.createdAt)}` : 'Aún no registramos un cambio de arena'} />}
+              </>
+            )}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${1 + (showWalk ? 1 : 0) + (showLitter ? 1 : 0)}, minmax(0, 1fr))`, gap: 12, marginTop: 11, marginLeft: -10 }}>
-            <button type="button" onClick={() => setSheet('feed')} style={{ ...compactButton, background: M.verdeBoton, color: '#FFFFFF', borderColor: M.verdeBoton, boxShadow: '0 4px 10px -6px rgba(14,95,91,.6)' }}>Marcar comida</button>
-            {showWalk && <button type="button" onClick={() => setSheet('walk')} style={compactButton}>Marcar paseo</button>}
-            {showLitter && <button type="button" onClick={() => setSheet('litter')} style={compactButton}>Cambiar arena</button>}
+            <button type="button" onClick={() => setSheet('feed')} disabled={marksDisabled} style={{ ...compactButton, background: M.verdeBoton, color: '#FFFFFF', borderColor: M.verdeBoton, boxShadow: '0 4px 10px -6px rgba(14,95,91,.6)', ...disabledLook(marksDisabled) }}>Marcar comida</button>
+            {showWalk && <button type="button" onClick={() => setSheet('walk')} disabled={marksDisabled} style={{ ...compactButton, ...disabledLook(marksDisabled) }}>Marcar paseo</button>}
+            {showLitter && <button type="button" onClick={() => setSheet('litter')} disabled={marksDisabled} style={{ ...compactButton, ...disabledLook(marksDisabled) }}>Cambiar arena</button>}
           </div>
         </>
       ) : (
@@ -190,36 +217,37 @@ export default function DailyCareCard({ animalId, species, onMarked, showPantry 
             <CareLine
               icon={<CalcoComida size={20} />}
               label="Comida"
-              title={lastFeed ? `Comió ${since(lastFeed.createdAt)}` : 'Aún no registramos una comida'}
+              title={lineTitle(lastFeed ? `Comió ${since(lastFeed.createdAt)}` : 'Aún no registramos una comida')}
               detail={entryDetail(lastFeed)}
               actor={lastFeed?.actorName}
-              aside={summary?.feedings ? `${summary.feedings} esta semana` : undefined}
-              action={{ label: 'Marcar comida', primary: true, onClick: () => setSheet('feed') }}
+              aside={ready && summary?.feedings ? `${summary.feedings} esta semana` : undefined}
+              action={{ label: 'Marcar comida', primary: true, disabled: marksDisabled, onClick: () => setSheet('feed') }}
               first
             />
             {showWalk && (
               <CareLine
                 icon={<CalcoPaseo size={25} />}
                 label="Paseo"
-                title={lastWalk ? `Paseó ${since(lastWalk.createdAt)}` : 'Aún no registramos un paseo'}
+                title={lineTitle(lastWalk ? `Paseó ${since(lastWalk.createdAt)}` : 'Aún no registramos un paseo')}
                 detail={entryDetail(lastWalk)}
                 actor={lastWalk?.actorName}
-                aside={summary?.walks ? `${summary.walks} esta semana${summary.walkKm ? ` · ${summary.walkKm} km` : ''}` : undefined}
-                action={{ label: 'Marcar paseo', onClick: () => setSheet('walk') }}
+                aside={ready && summary?.walks ? `${summary.walks} esta semana${summary.walkKm ? ` · ${summary.walkKm} km` : ''}` : undefined}
+                action={{ label: 'Marcar paseo', disabled: marksDisabled, onClick: () => setSheet('walk') }}
               />
             )}
             {showLitter && (
               <CareLine
                 icon={<Sparkles size={16} color={M.verde} />}
                 label="Arena"
-                title={lastLitter ? `Cambiada ${since(lastLitter.createdAt)}` : 'Aún no registramos un cambio de arena'}
+                title={lineTitle(lastLitter ? `Cambiada ${since(lastLitter.createdAt)}` : 'Aún no registramos un cambio de arena')}
                 detail={entryDetail(lastLitter)}
                 actor={lastLitter?.actorName}
-                aside={summary?.litterChanges ? `${summary.litterChanges} esta semana` : undefined}
-                action={{ label: 'Cambiar arena', onClick: () => setSheet('litter') }}
+                aside={ready && summary?.litterChanges ? `${summary.litterChanges} esta semana` : undefined}
+                action={{ label: 'Cambiar arena', disabled: marksDisabled, onClick: () => setSheet('litter') }}
               />
             )}
           </div>
+          {historyState === 'error' && <div style={{ marginTop: 8 }}>{retry}</div>}
         </>
       )}
 
@@ -360,7 +388,17 @@ export default function DailyCareCard({ animalId, species, onMarked, showPantry 
   );
 }
 
-type CareAction = { label: string; primary?: boolean; onClick: () => void };
+type CareAction = { label: string; primary?: boolean; disabled?: boolean; onClick: () => void };
+
+const disabledLook = (disabled?: boolean): React.CSSProperties => (disabled ? { opacity: 0.5, cursor: 'default' } : {});
+
+function RetryButton({ fetching, onClick }: { fetching: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} disabled={fetching} style={{ ...btnGhost, ...disabledLook(fetching) }}>
+      {fetching ? 'Comprobando…' : 'Reintentar'}
+    </button>
+  );
+}
 
 const compactButton: React.CSSProperties = {
   height: 42, borderRadius: 14, border: '1px solid #CFC9BF', background: '#FFFFFF', color: M.tinta,
@@ -390,11 +428,13 @@ function CareLine({ icon, label, title, detail, actor, aside, action, first }: {
       <button
         type="button"
         onClick={action.onClick}
+        disabled={action.disabled}
         style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 132, height: 34, padding: 0, borderRadius: 10,
           border: `1px solid ${action.primary ? M.verdeBoton : '#8FB7B2'}`, background: action.primary ? M.verdeBoton : '#FFFFFF',
           color: action.primary ? '#FFFFFF' : M.verdeBoton, fontFamily: M.letra, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer',
           boxShadow: action.primary ? '0 3px 8px -5px rgba(14,95,91,.7)' : 'none',
+          ...disabledLook(action.disabled),
         }}
       >
         <CalcoCheck size={10} color={action.primary ? '#FFFFFF' : M.verdeBoton} /> {action.label}
