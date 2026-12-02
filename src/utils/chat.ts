@@ -22,7 +22,7 @@ export function fosterRefId(f: any): string {
   return f.foster?.requestId || String(f._id);
 }
 
-type Resolved = {participants: string[]; meta: Record<string, string> };
+type Resolved = { participants: string[]; meta: Record<string, string> };
 
 /** Las dos personas de la conversación y los ids que la atan a su origen. */
 async function resolve(kind: string, refId: string): Promise<Resolved> {
