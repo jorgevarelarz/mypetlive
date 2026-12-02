@@ -106,7 +106,7 @@ describe('Proponer cita abre el diálogo de visita', () => {
 
     fireEvent.click(await screen.findByText('Proponer cita'));
 
-    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    const dialog = screen.getByRole('dialog', { name: 'Visita para conocer a Luna' });
     expect(within(dialog).getByText('Visita para conocer a Luna')).toBeInTheDocument();
     expect(setAdoptionStatus).not.toHaveBeenCalled();
   });
@@ -115,7 +115,7 @@ describe('Proponer cita abre el diálogo de visita', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('Proponer cita'));
-    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    const dialog = screen.getByRole('dialog', { name: 'Visita para conocer a Luna' });
     fireEvent.change(dialog.querySelector('input[type=date]')!, { target: { value: futureDay() } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Proponer visita' }));
 

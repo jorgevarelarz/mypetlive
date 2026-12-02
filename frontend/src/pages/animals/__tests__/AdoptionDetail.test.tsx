@@ -71,7 +71,7 @@ describe('Proponer cita desde el detalle de la solicitud', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Proponer cita' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    const dialog = screen.getByRole('dialog', { name: 'Visita para conocer a Luna' });
     expect(within(dialog).getByText('Visita para conocer a Luna')).toBeInTheDocument();
     expect(api.setAdoptionStatus).not.toHaveBeenCalled();
   });
@@ -80,7 +80,7 @@ describe('Proponer cita desde el detalle de la solicitud', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Proponer cita' }));
-    const dialog = screen.getByRole('dialog', { name: 'Proponer visita' });
+    const dialog = screen.getByRole('dialog', { name: 'Visita para conocer a Luna' });
     fireEvent.change(dialog.querySelector('input[type=date]')!, { target: { value: futureDay() } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Proponer visita' }));
 
