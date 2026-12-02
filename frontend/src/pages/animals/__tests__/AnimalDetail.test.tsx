@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AnimalDetail from '../AnimalDetail';
 
@@ -138,5 +138,60 @@ describe('Ficha del animal: «Ver mi solicitud»', () => {
     await waitForMine(qc);
     await waitFor(() => expect(screen.getAllByText('Solicitar adopción').length).toBeGreaterThan(0));
     expect(screen.queryByText('Ver mi solicitud')).not.toBeInTheDocument();
+  });
+});
+
+// FAC-189: el cuestionario de adopción es un diálogo para el teclado y el lector de
+// pantalla: se anuncia con su título, el foco entra, Escape lo cierra y devuelve el
+// foco al botón, y mientras se envía no se cierra.
+describe('Ficha del animal: cuestionario accesible', () => {
+  function sinSolicitudes() {
+    client.api.get.mockImplementation((url: string) => {
+      if (url === '/api/adoptions/mine') return Promise.resolve({ data: { items: [], page: 1, limit: 20, total: 0 } });
+      return Promise.reject(new Error(`GET inesperado: ${url}`));
+    });
+  }
+
+  async function abrirCuestionario() {
+    sinSolicitudes();
+    questionnaireApi.getQuestionnaireByProtectora.mockResolvedValue({ questions: ['¿Tienes jardín?'] });
+    const utils = renderPage();
+    await screen.findAllByText('Luna');
+    await waitForMine(utils.qc);
+    const boton = screen.getAllByRole('button', { name: 'Solicitar adopción' })[0];
+    boton.focus();
+    fireEvent.click(boton);
+    const dialog = await screen.findByRole('dialog', { name: 'Cuestionario de adopción' });
+    return { ...utils, boton, dialog };
+  }
+
+  it('al pulsar «Solicitar adopción» se abre un diálogo modal con el foco en su primer campo', async () => {
+    const { dialog, container } = await abrirCuestionario();
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.querySelector('textarea')).toHaveFocus();
+    expect(container).toHaveAttribute('inert');
+    expect(container).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('Escape lo cierra, la página deja de estar inerte y el foco vuelve al botón', async () => {
+    const { boton, container } = await abrirCuestionario();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(boton).toHaveFocus();
+    expect(container).not.toHaveAttribute('inert');
+    expect(container).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('mientras se envía, Escape no lo cierra y «Cancelar» está desactivado', async () => {
+    const { dialog } = await abrirCuestionario();
+    client.api.post.mockReturnValue(new Promise(() => {}));
+    fireEvent.change(dialog.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'Sí' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar respuestas' }));
+    await waitFor(() => expect(client.api.post).toHaveBeenCalled());
+    await screen.findByRole('button', { name: 'Enviando...' });
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Cuestionario de adopción' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
   });
 });
