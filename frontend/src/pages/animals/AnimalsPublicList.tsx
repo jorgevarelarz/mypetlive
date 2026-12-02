@@ -634,13 +634,15 @@ export default function AnimalsPublicList() {
                               {a.code && <span style={{ fontSize: 12, color: MPL.olive, fontWeight: 800 }}>{a.code}</span>}
                             </div>
                             <div style={{ fontSize: 13, color: MPL.muted, margin: '4px 0 12px' }}>{meta || 'Información pendiente'}</div>
-                            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                              {(personality.length ? personality : ['Sociable']).map((trait: string) => (
-                                <span key={trait} style={{ background: MPL.bg, color: MPL.muted, fontSize: 11.5, fontWeight: 700, padding: '5px 11px', borderRadius: 999 }}>
-                                  {trait}
-                                </span>
-                              ))}
-                            </div>
+                            {personality.length > 0 && (
+                              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                                {personality.map((trait: string) => (
+                                  <span key={trait} style={{ background: MPL.bg, color: MPL.muted, fontSize: 11.5, fontWeight: 700, padding: '5px 11px', borderRadius: 999 }}>
+                                    {trait}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </Link>
                         <button
