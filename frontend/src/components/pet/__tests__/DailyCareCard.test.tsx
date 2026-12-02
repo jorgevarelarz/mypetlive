@@ -38,7 +38,64 @@ function renderCard(species: string, data: any = care) {
   );
 }
 
+/** Como renderCard, pero con el mock de getAnimalCare preparado por el test y la variante elegida. */
+function renderCardWith(mockCare: (spy: jest.SpyInstance) => void, { species = 'perro', compact = false } = {}) {
+  const spy = jest.spyOn(animalsApi, 'getAnimalCare');
+  mockCare(spy);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DailyCareCard animalId="abc123" species={species} compact={compact} />
+    </QueryClientProvider>,
+  );
+  return spy;
+}
+
 afterEach(() => jest.restoreAllMocks());
+
+describe('Estados de carga y error', () => {
+  it.each([false, true])('mientras carga no dice que no hay registros y no deja marcar (compact=%s)', async compact => {
+    renderCardWith(spy => spy.mockImplementation(() => new Promise(() => undefined)), { compact });
+
+    expect(await screen.findByText('Comprobando el historial…')).toBeInTheDocument();
+    expect(screen.queryByText(/Aún no registramos/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Marcar comida/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Marcar paseo/ })).toBeDisabled();
+  });
+
+  it.each([false, true])('si falla la consulta muestra el aviso y Reintentar (compact=%s)', async compact => {
+    renderCardWith(spy => spy.mockRejectedValue(new Error('x')), { compact });
+
+    expect(await screen.findByText('No hemos podido comprobar el historial')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeEnabled();
+    expect(screen.queryByText(/Aún no registramos/)).toBeNull();
+    // Registrar no depende de leer el historial: en error se puede seguir marcando.
+    expect(screen.getByRole('button', { name: /Marcar comida/ })).toBeEnabled();
+  });
+
+  it('Reintentar vuelve a pedir el historial y pinta lo registrado', async () => {
+    const spy = renderCardWith(s => s
+      .mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValueOnce({
+        ...care,
+        items: [{ _id: '1', type: 'feed', foods: [], createdAt: new Date().toISOString() }],
+      } as any));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('Comió hace un momento')).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('No hemos podido comprobar el historial')).toBeNull();
+  });
+
+  it('con respuesta vacía sí dice que aún no hay registros', async () => {
+    renderCardWith(spy => spy.mockResolvedValue(care as any));
+
+    expect(await screen.findByText('Aún no registramos una comida')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Marcar comida/ })).toBeEnabled();
+    expect(screen.queryByText('Comprobando el historial…')).toBeNull();
+  });
+});
 
 describe('Tarjeta de cuidado diario', () => {
   it('a un perro le ofrece paseo y no arena', async () => {
@@ -95,6 +152,8 @@ describe('Tarjeta de cuidado diario', () => {
     const markWalk = jest.spyOn(animalsApi, 'markAnimalWalk').mockResolvedValue({ ok: true } as any);
     renderCard('perro');
 
+    // Mientras llega el historial los botones de registro están desactivados (FAC-187).
+    await waitFor(() => expect(screen.getByRole('button', { name: /Marcar paseo/ })).toBeEnabled());
     fireEvent.click(await screen.findByText('Marcar paseo'));
     // El botón de la tarjeta y el de la hoja se llaman igual: hay que mirar dentro.
     const sheet = within(screen.getByRole('dialog'));
@@ -120,6 +179,8 @@ describe('Tarjeta de cuidado diario', () => {
     const markFeeding = jest.spyOn(animalsApi, 'markAnimalFeeding').mockResolvedValue({ ok: true } as any);
     renderCard('gato', { ...care, pantry: { foods: [supply('Acana Adult'), supply('Latita Almo'), supply('Snack')], litters: [] } });
 
+    // Mientras llega el historial los botones de registro están desactivados (FAC-187).
+    await waitFor(() => expect(screen.getByRole('button', { name: /Marcar comida/ })).toBeEnabled());
     fireEvent.click(await screen.findByText('Marcar comida'));
     // El nombre también sale en la lista de despensa: hay que mirar dentro de la hoja.
     const sheet = within(screen.getByRole('dialog'));
