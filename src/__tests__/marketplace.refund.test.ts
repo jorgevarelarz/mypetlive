@@ -47,9 +47,9 @@ afterAll(async () => {
 });
 
 let evtSeq = 0;
-function sendEvent(type: string, object: any) {
+function sendEvent(type: string, object: any, fixedId?: string) {
   evtSeq += 1;
-  const id = `evt_mrefund_${evtSeq}`;
+  const id = fixedId ?? `evt_mrefund_${evtSeq}`;
   const event = { id, type, data: { object } };
   __stripeMock.webhooks.constructEvent.mockImplementationOnce(() => event);
   const req = request(app)
@@ -62,6 +62,7 @@ function sendEvent(type: string, object: any) {
 
 const refund = (pi: string, refunded = true) => ({ id: `ch_${pi}`, object: 'charge', payment_intent: pi, refunded });
 const dispute = (pi: string) => ({ id: `dp_${pi}`, object: 'dispute', payment_intent: pi });
+const disputeClosed = (pi: string, status: string) => ({ id: `dp_${pi}`, object: 'dispute', payment_intent: pi, status });
 
 const storeId = new mongoose.Types.ObjectId().toHexString();
 const storeH = { 'x-user-id': storeId, 'x-user-role': 'store', 'x-user-verified': 'true' };
@@ -216,5 +217,113 @@ describe('Reembolsos y disputas de pedidos del marketplace', () => {
     }
     const fresh = await Order.findById(order._id).lean();
     expect(fresh.status).toBe('paid');
+  });
+});
+
+describe('Cierre de disputas de pedidos del marketplace', () => {
+  async function seedDisputed() {
+    const seeded = await seedOrder();
+    await sendEvent('charge.dispute.created', dispute(seeded.paymentRef)).expect(200);
+    expect((await Order.findById(seeded.order._id).lean()).status).toBe('disputed');
+    return seeded;
+  }
+
+  it('una disputa ganada devuelve el pedido a paid', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won')).expect(200);
+    expect((await Order.findById(order._id).lean()).status).toBe('paid');
+  });
+
+  it('tras ganar la disputa la tienda puede enviar el pedido', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won')).expect(200);
+    await request(app)
+      .post(`/api/marketplace/orders/${order._id}/ship`)
+      .set(storeH)
+      .send({ carrier: 'Correos', code: 'ES123' })
+      .expect(200);
+    expect((await Order.findById(order._id).lean()).status).toBe('shipped');
+  });
+
+  it('una disputa perdida deja el pedido en refunded', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'lost')).expect(200);
+    expect((await Order.findById(order._id).lean()).status).toBe('refunded');
+  });
+
+  it('el cierre de disputa repetido no tiene efecto doble', async () => {
+    const cases: Array<[string, string]> = [['won', 'paid'], ['lost', 'refunded']];
+    for (const [status, expected] of cases) {
+      const { order, paymentRef } = await seedDisputed();
+      await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, status)).expect(200);
+      const first = await Order.findById(order._id).lean();
+      expect(first.status).toBe(expected);
+      await new Promise((r) => setTimeout(r, 10));
+      await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, status)).expect(200);
+      const second = await Order.findById(order._id).lean();
+      expect(second.status).toBe(expected);
+      expect(new Date(second.updatedAt).getTime()).toBe(new Date(first.updatedAt).getTime());
+    }
+  });
+
+  it('el mismo evento de cierre repetido sale como duplicado', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    const evtId = 'evt_mrefund_closed_dup';
+    await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won'), evtId).expect(200);
+    const first = await Order.findById(order._id).lean();
+    expect(first.status).toBe('paid');
+    await new Promise((r) => setTimeout(r, 10));
+    const res = await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won'), evtId).expect(200);
+    expect(res.body.duplicate).toBe(true);
+    const second = await Order.findById(order._id).lean();
+    expect(second.status).toBe('paid');
+    expect(new Date(second.updatedAt).getTime()).toBe(new Date(first.updatedAt).getTime());
+  });
+
+  it('ganar la disputa no reabre un pedido reembolsado ni toca uno enviado', async () => {
+    for (const status of ['refunded', 'shipped']) {
+      const { order, paymentRef } = await seedOrder(status);
+      await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won')).expect(200);
+      expect((await Order.findById(order._id).lean()).status).toBe(status);
+    }
+  });
+
+  it('un cierre de disputa con otro estado no cambia el pedido', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    await sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'warning_closed')).expect(200);
+    expect((await Order.findById(order._id).lean()).status).toBe('disputed');
+  });
+
+  it('si falla el cierre de la disputa, responde 500 y no guarda el evento', async () => {
+    const { order, paymentRef } = await seedDisputed();
+    const spy = jest.spyOn(Order, 'findOneAndUpdate').mockRejectedValueOnce(new Error('mongo caído'));
+    try {
+      const req = sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won'));
+      const res = await req.expect(500);
+      expect(res.body.error).toBe('webhook_processing_failed');
+      expect(await ProcessedEvent.countDocuments({ eventId: req.eventId })).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await Order.findById(order._id).lean()).status).toBe('disputed');
+  });
+
+  it('el log de la vuelta a paid no lleva datos personales', async () => {
+    const logger = (await import('../utils/logger')).default;
+    const { order, paymentRef } = await seedDisputed();
+    const spy = jest.spyOn(logger, 'info');
+    try {
+      const req = sendEvent('charge.dispute.closed', disputeClosed(paymentRef, 'won'));
+      await req.expect(200);
+      const call = spy.mock.calls.find((c: any[]) => c[1] === 'Pedido del marketplace revertido por Stripe');
+      expect(call).toBeDefined();
+      expect(call![0]).toEqual({ eventId: req.eventId, orderId: String(order._id), from: 'disputed', to: 'paid' });
+      const all = JSON.stringify(spy.mock.calls);
+      expect(all).not.toContain('comprador@test.com');
+      expect(all).not.toContain('Comprador');
+      expect(all).not.toContain('Calle Mayor');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
