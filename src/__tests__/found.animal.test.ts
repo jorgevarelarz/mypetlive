@@ -115,6 +115,10 @@ describe('Animal encontrado', () => {
     await request(app).post(`/api/found/${fid}/foster`).set(H(finder)).send({ shelterId: shelter, message: 'Está sano y come bien.' }).expect(200);
     const [conv] = (await request(app).get('/api/chat/conversations').set(H(shelter, 'landlord')).expect(200)).body;
     expect(conv.context).toMatchObject({ type: 'foster', role: 'shelter' });
+    // La conversación es la de esta solicitud: su clave es `foster.requestId`.
+    const requestId = (await FoundAnimal.findById(fid).lean()).foster.requestId;
+    expect(requestId).toBeTruthy();
+    expect(conv.refId).toBe(requestId);
 
     await request(app).post(`/api/found/${fid}/foster/accept`).set(H(otherShelter, 'landlord')).expect(404);
     await request(app).post(`/api/found/${fid}/agreement/sign`).set(H(finder)).send({ fullName: 'Carmen Ruiz López' }).expect(409);

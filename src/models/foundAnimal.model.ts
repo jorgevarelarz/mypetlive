@@ -47,6 +47,10 @@ const foundAnimalSchema = new Schema(
       type: new Schema(
         {
           shelterId: String,
+          // Clave de esta solicitud: cada una tiene su propia conversación
+          // (`Conversation.refId`). Las anteriores a este campo no lo tienen y
+          // usan el `_id` del animal (ver `fosterRefId` en utils/chat.ts).
+          requestId: String,
           // Lo normal es que la protectora no pueda llevárselo: el animal se
           // queda en casa de quien lo encontró y la protectora solo formaliza
           // (chip a su nombre, art. 51.1, y adopción). find_home: la protectora
