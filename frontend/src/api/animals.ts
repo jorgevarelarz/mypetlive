@@ -73,7 +73,7 @@ export async function getAnimal(id: string) {
 
 export async function listFavoriteAnimals() {
   const { data } = await client.get('/api/animals/favorites');
-  return data as { ids: string[]; items: any[] };
+  return data as { ids: string[]; items: any[]; staleIds?: string[] };
 }
 
 export async function addAnimalFavorite(id: string) {

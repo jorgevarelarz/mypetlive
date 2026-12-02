@@ -34,7 +34,7 @@ function needsVerification(status: unknown): boolean {
 // avisaron de un hallazgo, y `__v` es ruido interno de Mongoose. El pasaporte
 // público (`getPassport`) ya construye su propia respuesta reducida a mano;
 // esto cubre las otras rutas, que hasta ahora devolvían el documento entero.
-function stripInternalFields<T extends Record<string, any>>(animal: T): T {
+export function stripInternalFields<T extends Record<string, any>>(animal: T): T {
   // `members`: con quién comparte la familia la mascota; tan privado como `ownerId`.
   const { ownerId, members, __v, ...rest } = animal as any;
   if (rest.lost) rest.lost = { ...rest.lost, sightings: undefined };
