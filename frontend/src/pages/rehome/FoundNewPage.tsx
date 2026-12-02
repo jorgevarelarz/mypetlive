@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -21,6 +21,7 @@ export default function FoundNewPage() {
   const qc = useQueryClient();
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [species, setSpecies] = useState('cat');
   const [sex, setSex] = useState('');
   const [name, setName] = useState('');
@@ -70,12 +71,16 @@ export default function FoundNewPage() {
             </div>
           ))}
           {images.length < 8 && (
-            <label style={{ width: 78, height: 78, borderRadius: 12, border: `1.5px dashed ${MPL.border}`, display: 'grid', placeItems: 'center', cursor: 'pointer', color: MPL.muted, fontSize: uploading ? 12 : 26, background: '#fff' }}>
-              {uploading ? 'Subiendo…' : '+'}
-              <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { void addPhotos(e.target.files); e.target.value = ''; }} />
-            </label>
+            <>
+              <button type="button" aria-label="Añadir fotos" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+                style={{ width: 78, height: 78, padding: 0, borderRadius: 12, border: `1.5px dashed ${MPL.border}`, display: 'grid', placeItems: 'center', cursor: uploading ? 'default' : 'pointer', color: MPL.muted, font: 'inherit', fontSize: uploading ? 12 : 26, background: '#fff' }}>
+                {uploading ? 'Subiendo…' : '+'}
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { void addPhotos(e.target.files); e.target.value = ''; }} />
+            </>
           )}
         </div>
+        <span role="status" className="sr-only">{uploading ? 'Subiendo fotos…' : ''}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <label style={label}>Especie<select value={species} onChange={e => setSpecies(e.target.value)} style={field}>{SPECIES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
