@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -22,6 +22,7 @@ export default function RehomeNewPage() {
   const qc = useQueryClient();
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [species, setSpecies] = useState('cat');
   const [sex, setSex] = useState('');
@@ -87,12 +88,16 @@ export default function RehomeNewPage() {
             </div>
           ))}
           {images.length < 8 && (
-            <label style={{ width: 78, height: 78, borderRadius: 12, border: `1.5px dashed ${MPL.border}`, display: 'grid', placeItems: 'center', cursor: 'pointer', color: MPL.muted, fontSize: uploading ? 12 : 26, background: '#fff' }}>
-              {uploading ? 'Subiendo…' : '+'}
-              <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { void addPhotos(e.target.files); e.target.value = ''; }} />
-            </label>
+            <>
+              <button type="button" aria-label="Añadir fotos" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+                style={{ width: 78, height: 78, padding: 0, borderRadius: 12, border: `1.5px dashed ${MPL.border}`, display: 'grid', placeItems: 'center', cursor: uploading ? 'default' : 'pointer', color: MPL.muted, font: 'inherit', fontSize: uploading ? 12 : 26, background: '#fff' }}>
+                {uploading ? 'Subiendo…' : '+'}
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { void addPhotos(e.target.files); e.target.value = ''; }} />
+            </>
           )}
         </div>
+        <span role="status" className="sr-only">{uploading ? 'Subiendo fotos…' : ''}</span>
       </div>
 
       <label style={label}>Nombre<input required maxLength={60} value={name} onChange={e => setName(e.target.value)} style={field} placeholder="Nube" /></label>
