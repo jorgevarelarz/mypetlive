@@ -90,21 +90,32 @@ async function confirmMarketplaceSession(session: Stripe.Checkout.Session) {
   }
 }
 
+// Estados desde los que se permite llegar a cada destino.
+const MARKETPLACE_REVERSE_FROM: Record<'refunded' | 'disputed' | 'paid', string[]> = {
+  // Un reembolso total (o una disputa perdida) es cierto en cualquier estado
+  // posterior al cobro.
+  refunded: ['paid', 'disputed', 'shipped', 'delivered'],
+  // La disputa solo bloquea lo que aún no se ha enviado.
+  disputed: ['paid'],
+  // Ganar la disputa solo desbloquea lo que la disputa bloqueó: nunca reabre
+  // un pedido reembolsado ni toca uno enviado.
+  paid: ['disputed'],
+};
+
 /**
  * Un pedido del marketplace reembolsado entero o disputado deja de poder
  * enviarse: se marca como `refunded` o `disputed` en nuestra BD (no se llama
- * a Stripe). Si no casa ningún pedido, no hace nada.
+ * a Stripe). Si la tienda gana la disputa, el pedido `disputed` vuelve a
+ * `paid` y se puede enviar de nuevo. Si no casa ningún pedido, no hace nada.
  */
 async function reverseMarketplaceOrder(
   paymentIntentId: string,
-  newStatus: 'refunded' | 'disputed',
+  newStatus: 'refunded' | 'disputed' | 'paid',
   eventId: string,
 ) {
   const { Order } = await import('../models/order.model');
-  // Un reembolso total es cierto en cualquier estado posterior al cobro; la
-  // disputa solo bloquea lo que aún no se ha enviado. El update condicional
-  // hace idempotente el reintento y no lleva transacción.
-  const fromStatuses = newStatus === 'refunded' ? ['paid', 'disputed', 'shipped', 'delivered'] : ['paid'];
+  // El update condicional hace idempotente el reintento y no lleva transacción.
+  const fromStatuses = MARKETPLACE_REVERSE_FROM[newStatus];
   const before = await Order.findOneAndUpdate(
     { paymentRef: paymentIntentId, status: { $in: fromStatuses } },
     { status: newStatus },
@@ -434,6 +445,21 @@ r.post('/stripe/webhook', express.raw({ type: 'application/json' }), async (req,
         if (pi) {
           await reverseMarketplaceOrder(pi, 'disputed', event.id);
           await reverseDonation(pi, 'disputed', 'Donación disputada', event.id);
+        }
+        break;
+      }
+      case 'charge.dispute.closed': {
+        // Solo pedidos del marketplace: una donación disputada no recupera su
+        // estado ni sus Patitas aunque se gane la disputa.
+        const dispute = event.data.object as Stripe.Dispute;
+        const pi = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent?.id;
+        if (pi) {
+          if (dispute.status === 'won') {
+            await reverseMarketplaceOrder(pi, 'paid', event.id);
+          } else if (dispute.status === 'lost') {
+            await reverseMarketplaceOrder(pi, 'refunded', event.id);
+          }
+          // Otros cierres (`warning_closed`, etc.) no cambian el pedido.
         }
         break;
       }

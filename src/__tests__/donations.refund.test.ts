@@ -205,6 +205,19 @@ describe('Reembolsos y disputas de donaciones', () => {
     expect(await PatitaLog.countDocuments({ amount: { $lt: 0 } })).toBe(0);
   });
 
+  it('el cierre de una disputa no toca la donación', async () => {
+    await completeDonation();
+    await sendEvent('charge.dispute.created', { id: 'dp_x', payment_intent: 'pi_x' }).expect(200);
+    expect((await Donation.findOne({ sessionId: 'cs_x' }).lean()).status).toBe('disputed');
+    // Saldo distinto de 0 para que se notaría cualquier devolución o descuento.
+    await User.updateOne({ _id: shelterId }, { $set: { patitas: 7 } });
+    for (const status of ['won', 'lost']) {
+      await sendEvent('charge.dispute.closed', { id: 'dp_x', payment_intent: 'pi_x', status }).expect(200);
+      expect((await Donation.findOne({ sessionId: 'cs_x' }).lean()).status).toBe('disputed');
+      expect(await patitasOf(shelterId)).toBe(7);
+    }
+  });
+
   it('una donación de antes del cambio (sin patitasGranted) se revierte con el cálculo por importe', async () => {
     await Donation.updateOne(
       { sessionId: 'cs_x' },
