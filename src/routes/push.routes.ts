@@ -1,10 +1,21 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { PushSubscription } from '../models/pushSubscription.model';
 import { NativePushToken } from '../models/nativePushToken.model';
 import { getUserId } from '../utils/getUserId';
-import { pushConfigured, sendPushToUser } from '../utils/push';
+import { isAllowedPushEndpoint, pushConfigured, sendPushToUser } from '../utils/push';
 
 const r = Router();
+
+// Lo que envía `PushSubscription.toJSON()` del navegador.
+const subscriptionSchema = z.object({
+  endpoint: z.string().max(2048).url().refine(isAllowedPushEndpoint),
+  keys: z.object({
+    p256dh: z.string().min(1).max(256),
+    auth: z.string().min(1).max(256),
+  }),
+  expirationTime: z.number().nullable().optional(),
+});
 
 // Clave pública VAPID que necesita el navegador para suscribirse.
 r.get('/push/vapid-key', (_req, res) => {
@@ -16,10 +27,11 @@ r.get('/push/vapid-key', (_req, res) => {
 r.post('/push/subscribe', async (req, res) => {
   try {
     const userId = getUserId(req);
-    const sub = req.body?.subscription;
-    if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
+    const parsed = subscriptionSchema.safeParse(req.body?.subscription);
+    if (!parsed.success) {
       return res.status(400).json({ error: 'invalid_subscription' });
     }
+    const sub = parsed.data;
     await PushSubscription.findOneAndUpdate(
       { endpoint: sub.endpoint },
       { userId, endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, userAgent: req.header('user-agent') },
@@ -34,10 +46,11 @@ r.post('/push/subscribe', async (req, res) => {
 // Da de baja el dispositivo actual (p. ej. al desactivar desde el perfil).
 r.delete('/push/subscribe', async (req, res) => {
   try {
-    getUserId(req);
+    const userId = getUserId(req);
     const endpoint = req.body?.endpoint;
-    if (!endpoint) return res.status(400).json({ error: 'missing_endpoint' });
-    await PushSubscription.deleteOne({ endpoint });
+    if (typeof endpoint !== 'string' || !endpoint) return res.status(400).json({ error: 'missing_endpoint' });
+    // Solo las del propio usuario; responde ok igual para no revelar si existe en otra cuenta.
+    await PushSubscription.deleteOne({ endpoint, userId });
     res.json({ ok: true });
   } catch (err: any) {
     res.status(err.status || 500).json({ error: err.message });

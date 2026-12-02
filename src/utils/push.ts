@@ -17,6 +17,34 @@ export const pushConfigured = configured;
 export type PushPayload = { title: string; body?: string; url?: string };
 
 /**
+ * Servicios push de los navegadores. `exact` debe coincidir entero; `suffix`
+ * admite cualquier subdominio (nunca el dominio pelado ni algo que solo lo contenga).
+ */
+export const PUSH_PROVIDER_HOSTS = {
+  exact: ['fcm.googleapis.com'],
+  suffix: ['push.services.mozilla.com', 'push.apple.com', 'notify.windows.com'],
+} as const;
+
+/**
+ * Solo endpoints https de los proveedores push conocidos, sin credenciales y
+ * en el puerto 443: evita que el servidor haga peticiones a destinos internos (SSRF).
+ */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.port !== '' && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  if ((PUSH_PROVIDER_HOSTS.exact as readonly string[]).includes(host)) return true;
+  return PUSH_PROVIDER_HOSTS.suffix.some(s => host.endsWith('.' + s));
+}
+
+/**
  * Envía una notificación push a todos los dispositivos del usuario: los
  * navegadores/PWA suscritos (Web Push) y los iPhone con la app (APNs).
  * Nunca lanza: los fallos se registran y las suscripciones caducadas (404/410)
@@ -31,6 +59,17 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
   const subs = await PushSubscription.find({ userId });
   await Promise.all(
     subs.map(async sub => {
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        // Guardada antes de validar al suscribirse: no se envía y se elimina.
+        // El log no lleva el endpoint.
+        try {
+          await PushSubscription.deleteOne({ _id: sub._id });
+          logger.warn({ userId, subscriptionId: String(sub._id) }, 'Suscripción push con endpoint no permitido eliminada');
+        } catch (err: any) {
+          logger.error({ userId, subscriptionId: String(sub._id), errName: err?.name }, 'Error eliminando suscripción push no permitida');
+        }
+        return;
+      }
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.keys!.p256dh, auth: sub.keys!.auth } },
