@@ -8,8 +8,9 @@ export type TagResolution = {
   animal?: { code: string; name: string };
 };
 
+// `skipErrorToast`: la página `/t/:code` traduce sus errores (404, 410, fallo de red).
 export async function resolveTag(code: string) {
-  const { data } = await client.get(`/api/tags/${encodeURIComponent(code)}`);
+  const { data } = await client.get(`/api/tags/${encodeURIComponent(code)}`, { skipErrorToast: true } as any);
   return data as TagResolution;
 }
 

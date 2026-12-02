@@ -25,6 +25,10 @@ export default function TagLanding() {
   const navigate = useNavigate();
   const [animalCode, setAnimalCode] = React.useState('');
   const [error, setError] = React.useState('');
+  // Reintento pedido con el botón del aviso temporal. Sin datos previos,
+  // react-query v5 devuelve la query a `pending` (y borra `error`) al reintentar,
+  // así que `isLoading` vuelve a ser true: esto mantiene la tarjeta con «Reintentando…».
+  const [retryRequested, setRetryRequested] = React.useState(false);
 
   usePageMeta({ title: 'Chapa MyPetLive', description: 'Chapa QR de identificación de MyPetLive' });
 
@@ -84,7 +88,9 @@ export default function TagLanding() {
     </div>
   );
 
-  if (tagQ.isLoading) return shell(<div style={{ color: MPL.faint }}>Leyendo la chapa…</div>);
+  const retrying = retryRequested && tagQ.isFetching;
+
+  if (tagQ.isLoading && !retrying) return shell(<div style={{ color: MPL.faint }}>Leyendo la chapa…</div>);
 
   const httpStatus = (tagQ.error as any)?.response?.status;
 
@@ -96,6 +102,34 @@ export default function TagLanding() {
           Esta chapa se dio de baja y ya no identifica a ninguna mascota. Si te has encontrado un animal con ella,
           escríbenos a <a href="mailto:soporte@mypetlive.es" style={{ color: MPL.teal, fontWeight: 700 }}>soporte@mypetlive.es</a>.
         </p>
+      </div>,
+    );
+  }
+
+  // Solo el 404 (y el 400 `invalid_code`) dicen que la chapa no existe. Una red
+  // caída, un timeout o un 5xx son fallos temporales: quien escanea en la calle
+  // con poca cobertura tiene que poder reintentar.
+  if (!tagQ.data && httpStatus !== 404 && httpStatus !== 400) {
+    return shell(
+      <div style={card}>
+        <h1 style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 24, margin: '0 0 8px' }}>No hemos podido leer la chapa</h1>
+        <p style={{ color: MPL.muted }}>
+          No hemos podido leer la chapa ahora mismo. Comprueba tu conexión e inténtalo de nuevo.
+        </p>
+        <button
+          type="button"
+          disabled={retrying}
+          onClick={() => {
+            setRetryRequested(true);
+            tagQ.refetch().finally(() => setRetryRequested(false));
+          }}
+          style={{
+            background: MPL.teal, color: '#fff', border: 'none', borderRadius: 12, padding: '11px 18px',
+            fontWeight: 800, fontSize: 15, cursor: retrying ? 'default' : 'pointer',
+          }}
+        >
+          {retrying ? 'Reintentando…' : 'Reintentar'}
+        </button>
       </div>,
     );
   }
