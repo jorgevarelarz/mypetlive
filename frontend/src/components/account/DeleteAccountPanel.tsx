@@ -6,6 +6,9 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { getDeletionCheck, deleteMyAccount, DeletionBlocker } from '../../api/auth';
 import { MPL, MPL_FONT_DISPLAY } from '../../styles/mypetlive';
+import { useDialog } from '../../hooks/useDialog';
+
+type Step = 'idle' | 'checking' | 'confirm' | 'deleting';
 
 // Qué tiene que cerrar la persona antes de poder borrar la cuenta.
 const BLOCKER_TEXT: Record<DeletionBlocker, string> = {
@@ -32,7 +35,7 @@ export default function DeleteAccountPanel({ startOpen = false, onClose }: { sta
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(startOpen);
-  const [step, setStep] = useState<'idle' | 'checking' | 'confirm' | 'deleting'>('idle');
+  const [step, setStep] = useState<Step>('idle');
   const [blockers, setBlockers] = useState<DeletionBlocker[]>([]);
   const [confirmWith, setConfirmWith] = useState<'password' | 'email'>('password');
   const [secret, setSecret] = useState('');
@@ -99,78 +102,121 @@ export default function DeleteAccountPanel({ startOpen = false, onClose }: { sta
         <CalcoPerBorrar size={20} />
         Borrar mi cuenta
       </button>
-      {open && createPortal(
-        // Portal a <body>: dentro de la app el contenido se desplaza en #root.
-        <div className="safe-top fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={close}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-account-title"
-            className="w-full max-w-md bg-white"
-            onClick={e => e.stopPropagation()}
-            style={{ borderRadius: '24px 24px 0 0', padding: '24px 22px calc(22px + env(safe-area-inset-bottom))', display: 'grid', gap: 12 }}
-          >
-            <h2 id="delete-account-title" style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 22, fontWeight: 800, margin: 0 }}>¿Borrar tu cuenta?</h2>
-            <p style={{ color: MPL.muted, fontSize: 13.5, margin: 0 }}>
-              Se borrarán tu perfil, tus datos personales, tus favoritos, tus alertas y tus solicitudes de adopción abiertas.
-              Tus mascotas dejarán de estar a tu nombre y perderás tus Patitas. Guardamos sin tu nombre lo que la ley nos
-              obliga a conservar (pedidos, donaciones y aceptaciones legales). No se puede deshacer.
-            </p>
-
-            {step === 'idle' || step === 'checking' ? (
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                {step === 'checking'
-                  ? <span style={{ color: MPL.faint, fontSize: 13.5 }}>Comprobando tu cuenta…</span>
-                  : <button type="button" onClick={start} style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>Reintentar</button>}
-                <button type="button" onClick={close}
-                  style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
-                  Cancelar
-                </button>
-              </div>
-            ) : blockers.length > 0 ? (
-              <div role="alert" style={{ display: 'grid', gap: 8 }}>
-                <strong style={{ fontSize: 14 }}>Antes hay que cerrar esto:</strong>
-                <ul style={{ margin: 0, paddingLeft: 18, color: MPL.ink, fontSize: 13.5, display: 'grid', gap: 4 }}>
-                  {blockers.map(b => <li key={b}>{BLOCKER_TEXT[b] || b}</li>)}
-                </ul>
-                <p style={{ color: MPL.muted, fontSize: 13, margin: 0 }}>
-                  ¿Necesitas ayuda? Escríbenos a <a href="mailto:soporte@mypetlive.es">soporte@mypetlive.es</a>.
-                </p>
-                <button type="button" onClick={close}
-                  style={{ justifySelf: 'start', background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
-                  Cerrar
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={confirm} style={{ display: 'grid', gap: 10 }}>
-                <label style={{ fontSize: 13.5, fontWeight: 700 }}>
-                  {confirmWith === 'password'
-                    ? 'Para confirmar, escribe tu contraseña'
-                    : `Para confirmar, escribe tu correo (${user?.email})`}
-                  <input
-                    type={confirmWith === 'password' ? 'password' : 'email'}
-                    autoComplete={confirmWith === 'password' ? 'current-password' : 'off'}
-                    value={secret} onChange={e => setSecret(e.target.value)} required
-                    style={{ ...inputStyle, marginTop: 6 }}
-                  />
-                </label>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <button type="submit" disabled={step === 'deleting' || !secret}
-                    style={{ background: MPL.coralDark, color: '#fff', border: 0, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', opacity: step === 'deleting' || !secret ? .7 : 1 }}>
-                    {step === 'deleting' ? 'Borrando…' : 'Confirmar y borrar'}
-                  </button>
-                  <button type="button" onClick={close} disabled={step === 'deleting'}
-                    style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            )}
-            {error && <p role="alert" style={{ color: MPL.coralDark, fontSize: 13.5, margin: 0 }}>{error}</p>}
-          </div>
-        </div>,
-        document.body,
+      {open && (
+        <DeleteAccountDialog
+          step={step}
+          blockers={blockers}
+          confirmWith={confirmWith}
+          email={user?.email}
+          secret={secret}
+          onSecret={setSecret}
+          error={error}
+          onRetry={start}
+          onClose={close}
+          onConfirm={confirm}
+        />
       )}
     </>
+  );
+}
+
+// Solo se monta abierto: `useDialog` actúa al montarse y, en el panel (siempre
+// montado en el perfil), dejaría toda la página inerte con el diálogo cerrado
+// (FAC-189). `onClose` no hace nada mientras se borra, así que Escape y el clic
+// en el fondo quedan bloqueados igual que «Cancelar».
+function DeleteAccountDialog({ step, blockers, confirmWith, email, secret, onSecret, error, onRetry, onClose, onConfirm }: {
+  step: Step;
+  blockers: DeletionBlocker[];
+  confirmWith: 'password' | 'email';
+  email?: string;
+  secret: string;
+  onSecret: (value: string) => void;
+  error: string;
+  onRetry: () => void;
+  onClose: () => void;
+  onConfirm: (e: React.FormEvent) => void;
+}) {
+  const dialogo = useDialog<HTMLDivElement>(onClose);
+  // El contenido cambia tras abrir (Comprobando… → formulario o bloqueos) y el
+  // botón que tenía el foco desaparece: sin esto, el foco caía a <body>, fuera
+  // del diálogo. Se lleva al primer campo o, si no hay, al propio diálogo.
+  useEffect(() => {
+    const nodo = dialogo.current;
+    if (!nodo || nodo.contains(document.activeElement)) return;
+    (nodo.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])') || nodo).focus();
+  }, [step, blockers.length, dialogo]);
+  return createPortal(
+    // Portal a <body>: dentro de la app el contenido se desplaza en #root.
+    <div className="safe-top fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div
+        ref={dialogo}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-account-title"
+        className="w-full max-w-md bg-white"
+        onClick={e => e.stopPropagation()}
+        style={{ borderRadius: '24px 24px 0 0', padding: '24px 22px calc(22px + env(safe-area-inset-bottom))', display: 'grid', gap: 12 }}
+      >
+        <h2 id="delete-account-title" style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 22, fontWeight: 800, margin: 0 }}>¿Borrar tu cuenta?</h2>
+        <p style={{ color: MPL.muted, fontSize: 13.5, margin: 0 }}>
+          Se borrarán tu perfil, tus datos personales, tus favoritos, tus alertas y tus solicitudes de adopción abiertas.
+          Tus mascotas dejarán de estar a tu nombre y perderás tus Patitas. Guardamos sin tu nombre lo que la ley nos
+          obliga a conservar (pedidos, donaciones y aceptaciones legales). No se puede deshacer.
+        </p>
+
+        {step === 'idle' || step === 'checking' ? (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            {step === 'checking'
+              ? <span style={{ color: MPL.faint, fontSize: 13.5 }}>Comprobando tu cuenta…</span>
+              : <button type="button" onClick={onRetry} style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>Reintentar</button>}
+            <button type="button" onClick={onClose}
+              style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
+              Cancelar
+            </button>
+          </div>
+        ) : blockers.length > 0 ? (
+          <div role="alert" style={{ display: 'grid', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>Antes hay que cerrar esto:</strong>
+            <ul style={{ margin: 0, paddingLeft: 18, color: MPL.ink, fontSize: 13.5, display: 'grid', gap: 4 }}>
+              {blockers.map(b => <li key={b}>{BLOCKER_TEXT[b] || b}</li>)}
+            </ul>
+            <p style={{ color: MPL.muted, fontSize: 13, margin: 0 }}>
+              ¿Necesitas ayuda? Escríbenos a <a href="mailto:soporte@mypetlive.es">soporte@mypetlive.es</a>.
+            </p>
+            <button type="button" onClick={onClose}
+              style={{ justifySelf: 'start', background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
+              Cerrar
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={onConfirm} style={{ display: 'grid', gap: 10 }}>
+            <label style={{ fontSize: 13.5, fontWeight: 700 }}>
+              {confirmWith === 'password'
+                ? 'Para confirmar, escribe tu contraseña'
+                : `Para confirmar, escribe tu correo (${email})`}
+              <input
+                type={confirmWith === 'password' ? 'password' : 'email'}
+                autoComplete={confirmWith === 'password' ? 'current-password' : 'off'}
+                value={secret} onChange={e => onSecret(e.target.value)} required
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="submit" disabled={step === 'deleting' || !secret}
+                style={{ background: MPL.coralDark, color: '#fff', border: 0, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', opacity: step === 'deleting' || !secret ? .7 : 1 }}>
+                {step === 'deleting' ? 'Borrando…' : 'Confirmar y borrar'}
+              </button>
+              <button type="button" onClick={onClose} disabled={step === 'deleting'}
+                style={{ background: '#fff', border: `1.5px solid ${MPL.border}`, borderRadius: 13, padding: '11px 18px', font: 'inherit', fontWeight: 800, cursor: 'pointer', color: MPL.ink }}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+        {error && <p role="alert" style={{ color: MPL.coralDark, fontSize: 13.5, margin: 0 }}>{error}</p>}
+      </div>
+    </div>,
+    document.body,
   );
 }

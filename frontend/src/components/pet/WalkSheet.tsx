@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import React from 'react';
 import { WALK_KIND_OPTIONS } from '../../styles/mypetlive';
+import { useDialog } from '../../hooks/useDialog';
 
 export type WalkDraft = { kind: string; minutes?: number; distanceKm?: number; place?: string };
 
@@ -21,23 +22,21 @@ const MUTED = '#7A8273';
  * El tipo es lo único obligatorio: es lo que siempre se sabe y lo que da sentido
  * al resto. Minutos, distancia y lugar pueden faltar.
  */
-export default function WalkSheet({ open, busy, petName, onCancel, onConfirm }: Props) {
+export default function WalkSheet({ open, ...rest }: Props) {
+  // `useDialog` actúa al montarse: el diálogo solo existe mientras está abierto,
+  // o toda la página quedaría inerte con la hoja cerrada (FAC-189). Y como se
+  // monta en cada apertura, cada una empieza en blanco: el paseo de ayer no es
+  // el borrador de hoy.
+  return open ? <WalkDialog {...rest} /> : null;
+}
+
+function WalkDialog({ busy, petName, onCancel, onConfirm }: Omit<Props, 'open'>) {
   const [kind, setKind] = React.useState('');
   const [minutes, setMinutes] = React.useState('');
   const [distanceKm, setDistanceKm] = React.useState('');
   const [place, setPlace] = React.useState('');
-
-  // Cada apertura empieza en blanco: el paseo de ayer no es el borrador de hoy.
-  React.useEffect(() => {
-    if (open) {
-      setKind('');
-      setMinutes('');
-      setDistanceKm('');
-      setPlace('');
-    }
-  }, [open]);
-
-  if (!open) return null;
+  // Escape tiene el mismo bloqueo que el clic en el fondo: nada mientras se guarda.
+  const dialogo = useDialog<HTMLDivElement>(() => { if (!busy) onCancel(); });
 
   const confirm = () => {
     if (!kind) return;
@@ -53,8 +52,8 @@ export default function WalkSheet({ open, busy, petName, onCancel, onConfirm }: 
   // diálogo fijo ahí dentro no se dejaba desplazar en el iPhone.
   return createPortal(
     <div style={backdrop} onClick={() => !busy && onCancel()}>
-      <div role="dialog" aria-modal="true" aria-label="Marcar paseo" style={modal} onClick={e => e.stopPropagation()}>
-        <h3 className="text-lg font-semibold">Marcar paseo</h3>
+      <div ref={dialogo} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="walk-sheet-title" style={modal} onClick={e => e.stopPropagation()}>
+        <h3 id="walk-sheet-title" className="text-lg font-semibold">Marcar paseo</h3>
         <p className="text-sm" style={{ color: MUTED, marginTop: 4 }}>
           ¿Cómo ha sido el paseo{petName ? ` de ${petName}` : ''}?
         </p>

@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { X } from 'lucide-react';
 import { proposeAdoptionVisit } from '../../api/adoptions';
 import { MPL, MPL_FONT_DISPLAY } from '../../styles/mypetlive';
+import { useDialog } from '../../hooks/useDialog';
 
 const ERRORS: Record<string, string> = {
   date_in_past: 'Esa fecha ya ha pasado.',
@@ -32,6 +33,9 @@ export default function ProposeVisitDialog({
   const [place, setPlace] = useState(initial?.place || '');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // Solo se monta abierto (los padres lo renderizan con `&&`), así que el hook
+  // puede ir aquí. Escape cierra como el clic en el fondo, sin bloqueo por `busy`.
+  const dialogo = useDialog<HTMLFormElement>(onClose);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,12 +58,12 @@ export default function ProposeVisitDialog({
   const today = new Date().toLocaleDateString('en-CA');
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Proponer visita" onClick={onClose}
+    <div role="dialog" aria-modal="true" aria-labelledby="propose-visit-title" onClick={onClose}
       style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(63,74,60,.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <form onSubmit={submit} onClick={e => e.stopPropagation()} className="safe-bottom"
+      <form ref={dialogo} tabIndex={-1} onSubmit={submit} onClick={e => e.stopPropagation()} className="safe-bottom"
         style={{ width: '100%', maxWidth: 460, background: '#fff', borderRadius: '22px 22px 0 0', padding: '20px 20px 26px', display: 'grid', gap: 14, maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <h2 style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 21, fontWeight: 800, margin: 0, flex: 1 }}>
+          <h2 id="propose-visit-title" style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 21, fontWeight: 800, margin: 0, flex: 1 }}>
             Visita para conocer a {animalName || 'el animal'}
           </h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" style={{ padding: 6, border: 0, background: 'none', cursor: 'pointer', color: MPL.ink }}><X size={20} /></button>

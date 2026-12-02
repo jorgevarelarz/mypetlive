@@ -14,6 +14,8 @@ import PublicHeader from '../../components/PublicHeader';
 import { useAnimalFavorites } from '../../hooks/useAnimalFavorites';
 import { usePageMeta } from '../../utils/usePageMeta';
 import { shareLink } from '../../utils/native';
+import { useDialog } from '../../hooks/useDialog';
+import { createPortal } from 'react-dom';
 
 function InfoPill({ children }: { children: React.ReactNode }) {
   return (
@@ -200,6 +202,11 @@ export default function AnimalDetail() {
       return;
     }
     proceedAdopt();
+  };
+
+  // Cancelar y Escape no cierran el cuestionario mientras se envía.
+  const closeQuestionnaire = () => {
+    if (!adoptionMutation.isPending) setQuestionnaireOpen(false);
   };
 
   const submitAnswers = () => {
@@ -469,33 +476,58 @@ export default function AnimalDetail() {
       </div>
 
       {questionnaireOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(31,55,40,.42)', padding: 16 }}>
-          <div style={{ width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', background: '#fff', borderRadius: 22, padding: 24, border: `1px solid ${MPL.border}`, boxShadow: '0 24px 70px -36px rgba(31,55,40,.65)' }}>
-            <h3 style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>Cuestionario de adopción</h3>
-            <p style={{ color: MPL.muted, margin: '0 0 18px' }}>Responde estas preguntas para continuar con la solicitud.</p>
-            <div style={{ display: 'grid', gap: 13 }}>
-              {questions.map(question => (
-                <label key={question} style={{ display: 'grid', gap: 7, fontSize: 14, fontWeight: 700 }}>
-                  {question}
-                  <textarea
-                    style={{ border: `1.5px solid ${MPL.border}`, borderRadius: 14, padding: 12, minHeight: 84, resize: 'vertical', font: 'inherit', color: MPL.ink }}
-                    value={questionAnswers[question] || ''}
-                    onChange={e => setQuestionAnswers(prev => ({ ...prev, [question]: e.target.value }))}
-                  />
-                </label>
-              ))}
-            </div>
-            <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" onClick={() => setQuestionnaireOpen(false)} style={{ border: `1px solid ${MPL.border}`, background: '#fff', borderRadius: 13, padding: '11px 16px', font: 'inherit', fontWeight: 800, cursor: 'pointer' }}>
-                Cancelar
-              </button>
-              <button type="button" onClick={submitAnswers} disabled={adoptionMutation.isPending} style={{ border: 0, background: MPL.coral, color: '#fff', borderRadius: 13, padding: '11px 16px', font: 'inherit', fontWeight: 800, cursor: 'pointer' }}>
-                {adoptionMutation.isPending ? 'Enviando...' : 'Enviar respuestas'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <QuestionnaireDialog
+          questions={questions}
+          answers={questionAnswers}
+          onAnswer={(question, value) => setQuestionAnswers(prev => ({ ...prev, [question]: value }))}
+          sending={adoptionMutation.isPending}
+          onCancel={closeQuestionnaire}
+          onSubmit={submitAnswers}
+        />
       )}
     </div>
+  );
+}
+
+// Solo se monta abierto: `useDialog` actúa al montarse (FAC-189). Va en un portal
+// a <body> para que #root, que contiene la ficha, quede inerte. Las respuestas
+// viven en el padre, así que cerrar y volver a abrir no las pierde.
+function QuestionnaireDialog({ questions, answers, onAnswer, sending, onCancel, onSubmit }: {
+  questions: string[];
+  answers: Record<string, string>;
+  onAnswer: (question: string, value: string) => void;
+  sending: boolean;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  const dialogo = useDialog<HTMLDivElement>(onCancel);
+  return createPortal(
+    <div style={{ position: 'fixed', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(31,55,40,.42)', padding: 16 }}>
+      <div ref={dialogo} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="adoption-questionnaire-title" style={{ width: '100%', maxWidth: 560, maxHeight: '88vh', overflowY: 'auto', background: '#fff', borderRadius: 22, padding: 24, border: `1px solid ${MPL.border}`, boxShadow: '0 24px 70px -36px rgba(31,55,40,.65)' }}>
+        <h3 id="adoption-questionnaire-title" style={{ fontFamily: MPL_FONT_DISPLAY, fontSize: 24, fontWeight: 800, margin: '0 0 6px' }}>Cuestionario de adopción</h3>
+        <p style={{ color: MPL.muted, margin: '0 0 18px' }}>Responde estas preguntas para continuar con la solicitud.</p>
+        <div style={{ display: 'grid', gap: 13 }}>
+          {questions.map(question => (
+            <label key={question} style={{ display: 'grid', gap: 7, fontSize: 14, fontWeight: 700 }}>
+              {question}
+              <textarea
+                style={{ border: `1.5px solid ${MPL.border}`, borderRadius: 14, padding: 12, minHeight: 84, resize: 'vertical', font: 'inherit', color: MPL.ink }}
+                value={answers[question] || ''}
+                onChange={e => onAnswer(question, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <button type="button" onClick={onCancel} disabled={sending} style={{ border: `1px solid ${MPL.border}`, background: '#fff', borderRadius: 13, padding: '11px 16px', font: 'inherit', fontWeight: 800, cursor: 'pointer' }}>
+            Cancelar
+          </button>
+          <button type="button" onClick={onSubmit} disabled={sending} style={{ border: 0, background: MPL.coral, color: '#fff', borderRadius: 13, padding: '11px 16px', font: 'inherit', fontWeight: 800, cursor: 'pointer' }}>
+            {sending ? 'Enviando...' : 'Enviar respuestas'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
